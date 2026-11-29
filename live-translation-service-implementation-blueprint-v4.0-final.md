@@ -6,7 +6,7 @@
 
 **Lineage:** This master blueprint merges the v3.1 baseline document with the v3.1-Enhanced technical add-on. The full v3.1 baseline is preserved, including business, functional, regulatory, roadmap, risk, architecture, and BSS/OSS analysis. The enhanced document is folded into Sections 4 and 5 as additive 5G-Advanced and TMF ODA content.
 
-**Validation posture:** This v4 review amendment proposes carrier-lab behavior against the reviewed baseline `4e2bcac`. The validation snapshot in Appendix C distinguishes design assumptions from implementation evidence. Validate the selected carrier configuration, policy, and applicable 3GPP/TMF clauses before using these as implementation or rollout commitments.
+**Validation posture:** This proposed v4 review amendment builds on `616b9e9`. The carrier-lab design and trial thresholds require qualification. The availability, capacity and quality figures remain rollout objectives. Appendix C identifies the decisions and evidence needed before making service commitments.
 
 ---
 
@@ -16,7 +16,7 @@
 2. [Service Overview](#2-service-overview)
 3. [Requirements Analysis](#3-requirements-analysis)
    - 3.1 Functional Requirements
-   - 3.2 Non-Functional Requirements
+   - 3.2 Non-Functional Requirements, including sustained conversational lag and translation availability
    - 3.3 Technical Requirements
    - 3.4 Business Requirements
    - 3.5 Regulatory & Compliance Requirements
@@ -63,7 +63,7 @@ Multi-access Edge Computing (MEC) and regional cloud are separate translation pa
 | **Activation Method** | Reserved in-call `*87*` RTP telephone-event sequence on qualified carrier-lab subscriber legs |
 | **Device Compatibility** | Qualified VoLTE and VoNR handsets, including selected feature phones |
 | **Privacy Model** | No call recordings or transcripts stored post-call (with CALEA-compliant intercept) |
-| **Network Coverage** | Domestic 4G LTE/5G with MEC where available; regional cloud processing for coverage/overflow; eligible roaming markets by policy |
+| **Network Coverage** | Qualified domestic 4G LTE/5G voice paths. MEC, regional cloud and roaming require current route and policy approval. |
 
 ### 2.2 Target Market Segments
 
@@ -83,7 +83,7 @@ pie title Target Market Segments
 
 | ID | Requirement |
 |----|------------|
-| FR-001 | Real-time bidirectional voice-to-voice translation during active calls |
+| FR-001 | Translate both directions during active calls within the agreed conversational lag and backlog bounds |
 | FR-002 | Support 50+ languages with auto-detection (with manual override) |
 | FR-003 | Reserve `*87*` on eligible subscriber ingress for in-call activation or deactivation. Preserve ordinary keypad behavior on all other calls and for non-matching events. |
 | FR-004 | No-app operation and feature phone compatibility |
@@ -93,7 +93,7 @@ pie title Target Market Segments
 | FR-008 | Language preference overrides (per subscriber, per call) |
 | FR-009 | Usage analytics dashboard (aggregated, no content retention by default) |
 | FR-010 | Enterprise branding and customization (post-MVP) |
-| FR-011 | Apply the carrier's other-party disclosure and consent policy before translation receives call speech |
+| FR-011 | Apply other-party policy before processing and provide a usable in-call withdrawal control for either participant |
 | FR-012 | Route emergency, crisis and other designated exclusions without the translation service from call setup |
 | FR-013 | Restore original voice in both directions from the carrier anchor when translation fails |
 
@@ -102,7 +102,7 @@ pie title Target Market Segments
 | Attribute | Specification |
 |-----------|---------------|
 | **Description** | Translate both directions of a conversation in real-time during an active call |
-| **Latency Budget** | Apply the handset-to-handset onset targets and measurement cohorts in Section 3.2 |
+| **Latency Budget** | Qualify handset-to-handset onset and sustained conversational lag separately under Section 3.2 |
 | **Supported Audio** | 8kHz to 48kHz (narrowband to fullband) |
 | **Speaker Count** | 2-way calls in MVP; 3-way conference in Phase 2+ |
 
@@ -123,7 +123,7 @@ pie title Target Market Segments
 | **Disclosure sufficient** | The IVR completes the pre-processing notice under a positively selected, versioned policy. This records disclosure completion as its own outcome. |
 | **Denied, refused, timed out or unresolved** | Translation stays off. Keep original voice in both directions after the prompt, if any. Apply this outcome for missing policy, failed prompt delivery or invalid binding. |
 
-Subscriber entitlement and opt-in are separate prerequisites. The gate applies to the other party regardless of subscription status. Section 4.2 binds the decision to the current participants and call.
+Canonical subscriber entitlement and CRM opt-in are separate prerequisites. Apply other-party policy regardless of subscription status, and include a usable withdrawal control in the initial notice. Section 4.2 binds notice, consent and withdrawal to the call and its current participants.
 
 #### FR-012: Designated Call Bypass
 
@@ -144,20 +144,20 @@ graph TB
  subgraph NFR["Non-Functional Requirements"]
  subgraph Performance
  NFR1[Proposed handset onset p95 by path]
- NFR2[Availability 99.99%]
- NFR3[Scalability 100K+ concurrent]
+ NFR2[99.99% translation availability objective]
+ NFR3[100K+ simultaneous translated calls objective]
  NFR4[Quality benchmark met]
  end
  subgraph Privacy_Security
  NFR5[Zero data retention]
  NFR6[GDPR/CCPA compliance]
  NFR7[CALEA compliance]
- NFR8[End-to-end encryption]
- NFR9[Other-party disclosure and consent gate]
+ NFR8[Protected hops and approved plaintext endpoints]
+ NFR9[Other-party policy and ongoing withdrawal]
  end
  subgraph Quality
  NFR10[Audio MOS >4.0]
- NFR11[Measured access and playout contribution]
+ NFR11[Sustained lag and per-direction backlog cap]
  NFR12[Codec support AMR-WB/EVS]
  end
  subgraph Resilience
@@ -176,9 +176,9 @@ The original service objectives are p95 <500 ms on 5G + MEC and <1,000 ms on 4G 
 |--------|-----------------|-------------|
 | **Translated speech onset** | p95 ≤750 ms on 5G + MEC and ≤1,250 ms on 4G + regional cloud | Measure each direction separately from speech onset at the sending handset to the start of the first intelligible translated unit at the receiving handset. Use the fixed short-phrase corpus below. |
 | **Activation control** | p95 ≤3 s from accepted code to disclosure or consent prompt start. Separately, p95 ≤3 s from successful policy gate to translated media selection. | Time-stamp both spans independently. Record time waiting for a person to respond and policy outcomes separately. |
-| **Availability** | 99.99% | Monthly uptime objective, subject to service qualification |
-| **Scalability** | 100,000+ concurrent calls | Peak hour capacity objective |
-| **Translation quality** | ≥0.82 COMET and ≥4.2/5 human adequacy on opt-in samples | Defined language-pair benchmark |
+| **Translation availability** | 99.99% rollout objective | Monthly eligible-demand availability, with technical fallback counted as a miss. Track base voice separately. |
+| **Translation capacity** | 100,000+ simultaneous translated calls rollout objective | Qualified peak concurrency by access path, worker placement, and language mix |
+| **Translation quality** | Rollout objectives of ≥0.82 COMET and ≥4.2/5 human adequacy for each offered direction | Use the pinned benchmark and release gates in Section 5.4.4 |
 | **Audio MOS** | >4.0 (EVS/AMR-WB), >3.5 (AMR-NB) | Mean Opinion Score by codec |
 
 Use synchronized or common-clock acoustic capture at the two instrumented handsets. Inject a known speech sample at the talker's microphone and capture the remote earpiece or speaker output, including capture, codec, access, transport, and playout. Annotate the start of the first translated unit that conveys the expected meaning. Comfort noise, prompts and filler do not qualify. Use an agreed corpus of short, controlled conversational phrases with an early translatable unit, at qualified language pairs, codecs and concurrency. Report source unit end to translated onset and phrase start to translated completion as additional measures. Longer turns, silence, language detection, cold starts and relocation get separate labeled trials.
@@ -196,6 +196,26 @@ The following are illustrative critical-path allocations in milliseconds for war
 
 Use the path and direction tagged at source onset for each steady-state probe with translation expected. A wrong, missing or late rendition is an on-time target miss. Compute nearest-rank p95 over all expected renditions, treating missing and wrong output as unbounded latency. Record target misses, no-result counts and sample counts together. Use separate cohorts for additional access/placement combinations and for configured or fault-driven fallback. Qualify their targets before offering them. Section 5.4.3 defines operational collection and alerting.
 
+#### Sustained Conversational Lag
+
+Measure the time from the end of each matched source speech unit at the speaking handset to completion of its intelligible translated meaning at the listening handset. The endpoint corpus includes multi-turn dialogue with long turns, both talkers speaking at once, and interruption followed by a changed or corrected meaning. Score both directions across complete conversations. In parallel with first-unit onset, report completion lag p95, late, missing and reordered units, unintended playback after a stop, and time spent on original voice after a technical fallback. Annotate overlap and interruptions in the agreed corpus and confirm whether meaning arrives in time to answer the next turn. A wrong, missing or stale unit is a miss and ranks as unbounded lag. Use a proposed lab completion-lag p95 of ≤3.5 s for each qualified path and direction, in a separate cohort from short-phrase onset.
+
+For runtime control, use bounded speech units with anchor ingress timestamps and sequence IDs on each direction. The gateway emits completion, queue depth in units, and oldest outstanding unit age using timing metadata. The anchor tracks each accepted unit from its source-unit end marker to last translated frame released at egress, including queued synthesis. An illustrative lab cap is 3 s of outstanding age per direction. Apply the separate Section 4.5 first-output deadline as an earlier guard where applicable. Bound segmentation so a missing end marker cannot bypass either guard. Map all age comparisons to the anchor's monotonic clock. Check age before playout and reject output with expired age or a superseded sequence. During a correction or interruption, track whether the audible result carries the updated meaning before the other party's next relevant response. Ordinary overlap is handled by the two independent directional streams. It cannot extend the age cap. When a cap is crossed or accepted speech cannot be delivered in order within it, the anchor clears both streams and restores original voice. Media Engineering owns the caps and fallback; OSS observes backlog and restricts new admissions on failing paths.
+
+
+#### Translation Availability and Capacity
+
+**Service objectives.** Retain 99.99% monthly translation availability and 100,000+ simultaneous translated calls as rollout objectives. Original voice continuity and translation availability have distinct outcomes. The carrier voice owner measures base-call continuity and restoration under its own voice service definition. OSS reports translation availability for the offered service cohort using the following demand-based measure.
+
+| Item | Measurement rule |
+|------|------------------|
+| Eligible demand | Count one attempt per distinct user activation request in an offered cohort on a qualified call from an entitled and opted-in subscriber. Require satisfaction of the other-party policy when it can be evaluated. Exclude definite policy denial, refusal, voluntary cancellation before activation, duplicates and designated exclusions. Keep a separate count of attempts whose eligibility cannot be completed because of a platform fault. Count these as technical misses when known checks otherwise qualify the request. Unavailable approved capacity or route health leaves eligible demand in the denominator. |
+| Successful translation | Count attempts that activate both authorized directions by the carrier-set activation deadline for the offered cohort and continue translation until call end, voluntary stop or a participant or policy change that independently ends eligibility. A technical rejection, start failure, loss of either active direction or technical fallback to original voice is a miss, even when the base call continues. A qualified alternative selected before activation can count as success if it meets the offered service policy and applies its documented targets. Tag the actual path separately. |
+| Reporting | Assign attempts to the UTC month of the request. Divide successful attempts by eligible demand after the agreed outcome grace window. Publish the handling of late-arriving events and corrections. Correlate request, grant and terminal events, finalize once per attempt and count unresolved platform outcomes as technical misses when the attempt otherwise qualifies. Publish numerator, denominator, pending/unknown counts, excluded reasons and results by offered path. Report synthetic probes separately. A cohort with no eligible demand has no measured availability result. |
+| Capacity | Count connected calls simultaneously carrying a valid two-direction translation grant. Report per access and processing path, language-pair mix, codec and load profile. Exclude original-only, pending and duplicate epochs. Load-test increasing concurrency until latency, quality, continuity or resource headroom misses its limits. The 100,000+ objective is aggregate capacity with a documented path and language mix. Monthly active subscriber totals are adoption measures. |
+
+The MVP uses agreed trial loads and failure drills to validate these measurement rules and operational boundaries. The launch owner sets any trial volume or availability threshold with carrier operations from the measured baseline.
+
 #### Privacy Requirements
 
 | Requirement | Implementation |
@@ -203,9 +223,9 @@ Use the path and direction tagged at source onset for each steady-state probe wi
 | **Zero retention (default path)** | Audio buffered only in memory and discarded after inference; no persistent content storage |
 | **No transcript storage (default path)** | Text translations discarded immediately after synthesis; persistent storage allowed only for lawful intercept orders or explicit QA opt-in corpora |
 | **Subscriber opt-in** | Verify subscriber opt-in and entitlement on each activation request |
-| **Other-party policy** | Open the translation speech gate only after the required notice or affirmative response for the current other-party leg |
+| **Other-party policy** | Open the speech gate only after the required notice or consent. Offer leg-specific withdrawal throughout translation under Section 4.2. |
 | **Audit trail** | Logs contain only metadata (no content) |
-| **Data sovereignty** | Regional processing (EU, US, APAC) |
+| **Approved processing path** | Protect each hop to approved trusted plaintext endpoints. Enforce versioned provider, processor, region and retention approval before media enters any path. |
 | **Consent evidence** | Record the applicable policy version and outcome as metadata without speech or transcripts |
 
 ### 3.3 Technical Requirements
@@ -232,7 +252,7 @@ graph TB
 | **Network Slicing** | Dedicated slice for translation QoS guarantees |
 | **IMS Integration** | Carrier call setup classification, SBC original-media anchoring, TAS control, and leg-specific IVR |
 | **Activation Control** | Implement bound A-leg RTP telephone event recognition at the SBC and per-call activation at the TAS |
-| **Regional Cloud Processing** | Qualify the regional path separately for eligible coverage and overflow, with the onset target in Section 3.2 |
+| **Regional Cloud Processing** | Admission and fallback may select only a qualified provider and region under the current protected-route policy. Apply the path-specific timing targets. |
 | **4G Activation Policy** | Use a qualified 4G path under current carrier policy. Disclose the higher latency when selecting the regional path if required. |
 | **Roaming Support** | Enable service in eligible roaming markets where policy, routing, and compliance requirements are met |
 
@@ -301,7 +321,7 @@ graph TD
 | Regulation | Compliance Requirement |
 |------------|----------------------|
 | **CALEA (US)** | Support lawful intercept with call content and translation metadata. **Working architecture assumption (pending legal counsel):** place intercept at IMS media path before translation to guarantee original audio capture; treat translated output handling as a jurisdiction-specific legal decision and maintain capability to provide translated artifacts when required by lawful order. |
-| **Other-Party Consent (US)** | Carrier legal and policy owners determine where notice or affirmative consent is required. Enforce the approved policy at the per-call gate before LTS receives speech. |
+| **Other-Party Consent (US)** | Carrier legal and policy owners approve notice, consent and withdrawal semantics. Enforce the current policy before and during the grant. |
 | **CPNI (US)** | Protect customer network information |
 | **GDPR (EU)** | Explicit consent, right to opt-out, data minimization |
 | **ePrivacy (EU)** | Confidentiality of communications |
@@ -337,19 +357,19 @@ flowchart TB
  A["A: subscriber handset"]
  B["B: other-party handset"]
  Route["Carrier IMS routing<br/>Call classification"]
- TAS["IMS telephony application server<br/>Entitlement and per-call state"]
- Policy["Versioned carrier policy<br/>Eligibility, disclosure and consent"]
+ TAS["IMS TAS<br/>Per-call policy and state"]
+ Policy["Carrier policy<br/>Consent and approved routes"]
  SBC["Carrier SBC media anchor<br/>Original bridge, keypad and selectors"]
  IVR["Carrier IVR / media resource<br/>Leg-specific prompts"]
  GW["LTS gateway<br/>Translation worker routing"]
  Worker["MEC or regional cloud<br/>Streaming ASR, MT and TTS"]
- BSS["CRM / BSS<br/>Subscriber entitlement and opt-in"]
+ BSS["BSS entitlement store<br/>CRM subscriber opt-in"]
  OSS["OSS<br/>Operational events and service assurance"]
  A -->|Call signaling| Route
  Route -->|Eligible call binding| TAS
  TAS -->|Submit selectors and consent gate| SBC
- TAS -->|Policy lookup| Policy
- TAS -->|Subscriber lookup| BSS
+ TAS -->|Consent and route policy| Policy
+ TAS -->|Read entitlement and opt-in| BSS
  TAS -->|Play prompt to bound leg| IVR
  IVR -->|Prompt media| SBC
  A <-->|A-leg media| SBC
@@ -369,10 +389,10 @@ Proposed responsibility changes against `4e2bcac`. The named entry points are la
 | Responsibility and authority | Proposed home and entry point | Change from reviewed baseline |
 |------------------------------|------------------------------|-------------------------------|
 | Classify and anchor the call | Carrier IMS call-routing classification at initial setup. SBC establishes the eligible A/B base media association. | Removes emergency handling and base call setup from LTS activation. |
-| Resolve per-call intent and consent | TAS LTS adapter consumes anchor keypad events, reads subscriber and policy decisions, and accepts only the current IVR challenge response. | Separates entitlement and call consent from translation orchestration. Keep policy rules independently versioned. |
-| Preserve original voice and authorize media | Carrier SBC applies the TAS grant, selects egress and expires grants locally. | Moves original-media selection and recovery from behind the gateway to the surviving base media plane. Keep media resources independent of AI capacity. |
-| Route and process translation media | Gateway uses the granted epoch and direction to open two worker streams. Worker owns transient inference state. | Limits the gateway to translation dispatch and result transport. Policy changes stay in the TAS. Model changes stay in the workers. |
-| Decide translation placement | LTS placement controller consumes health, reachability, policy and optional network analytics. | Separates worker selection and preparation from RAN mobility control. |
+| Resolve call intent, consent and fresh reactivation | TAS validates the anchor event, reads canonical BSS entitlement and CRM opt-in, and resolves approved call and route policy. | Entitlement stays under BSS authority. TAS owns new grant state. |
+| Preserve original voice and enforce the grant | Carrier SBC applies the TAS grant and enforces local withdrawal, expiry, backlog and egress selection. | The base media plane owns active-call recovery. OSS changes new admissions. |
+| Route and process translation media | The gateway and each worker receive scoped directional media on an approved protected route. Workers own transient inference and queue metadata. | Provider and model eligibility bind to the grant. |
+| Decide translation placement | LTS placement consumes route eligibility, health and optional network analytics. | OSS controls new admissions. The later relocation option requires separate carrier approval and cannot be initiated by an OSS fault action. |
 
 The call-control dependency runs from TAS to carrier media/IVR ports. The media dependency runs from the anchor to the optional gateway port and from the gateway to workers. Exercise those boundaries by removing the gateway and both worker paths, changing consent policy, and rejecting stale results without changing base-call routing. Apply the bulkhead and circuit-breaker patterns to isolate translation resources and stop dispatch to unhealthy workers. The anchor's local grant expiry provides recovery during a control-plane partition.
 
@@ -380,9 +400,9 @@ The call-control dependency runs from TAS to carrier media/IVR ports. The media 
 
 **Carrier-lab mechanism.** Use negotiated RTP telephone events for DTMF on the established subscriber A leg. The carrier SBC detects the exact reserved sequence `*87*` on that ingress and reports one activation/deactivation event to the TAS. Validate SDP negotiation, event carriage and interworking with the selected VoLTE/VoNR handsets. Limit code interception to allowlisted, two-party lab calls with both legs qualified for required keypad behavior. Calls to known IVRs, service numbers and excluded destinations and calls without a qualified telephone-event path keep ordinary keypad behavior.
 
-On an eligible A leg, buffer only a possible match, with a proposed 500 ms interdigit gap and a 2 s total cap. Forward unmatched or expired events in their original order with valid timing and de-duplicate retransmitted event packets. Consume the full reserved token only on a complete match. B-leg events pass normally outside a pending consent prompt. During that prompt, `1` and `2` are reserved for the prompted leg after prompt completion and other digits are forwarded. Hold, transfer, replacement of either participant or loss of the authorized media association closes the gate. The exact token is reserved on eligible lab calls, so interactive destinations that rely on it are outside the interception allowlist.
+On an eligible A leg, buffer only a possible match, with a proposed 500 ms interdigit gap and a 2 s total cap. Forward unmatched or expired events in their original order with valid timing. De-duplicate retransmitted event packets and consume an exact reserved token only on a complete match. Hold, transfer, replacement of either participant or loss of the authorized media association closes the gate. Interactive destinations that rely on either reserved token are outside the lab allowlist.
 
-**Binding and policy.** The TAS maps the event from its trusted anchor to the connected IMS call handle, both SIP dialog identifiers and live media leg associations. Its state uses a monotonic translation epoch and a unique consent challenge ID. Ignore duplicate or stale command, grant and response events. Check current eligibility, subscriber opt-in and an approved policy version. The policy resolves explicit consent, disclosure sufficient, or deny. For explicit consent, play the notice to B and request `1` to agree or `2` to decline, using a proposed 10 s response deadline after prompt completion. The TAS accepts responses only from the bound B leg, for the current challenge and within its response window. Prompt failure, refusal, timeout, unknown policy or a stale response leaves both directions on original voice. No speech capture or inference for LTS takes place before that gate opens. Record only decision metadata, including outcome, policy version, timestamp and scoped call/leg correlation. Prior consent does not carry across replacement of a participant or into a different call.
+**Binding and policy.** The TAS maps the event from its trusted anchor to the connected IMS call, both SIP dialogs and live media associations. It reads canonical BSS entitlement, CRM opt-in and the current carrier policy, then binds the fresh epoch and route to this call. It resolves explicit consent, disclosure sufficient or deny. A unique challenge binds B's response to the notified leg, current epoch and proposed 10 s response window after prompt completion. For explicit consent, B presses `1` to agree or `2` to decline. The notice also explains the ongoing B-leg stop control. Prompt failure, refusal, timeout, unknown policy or a stale response keeps both legs on original voice. Workers receive speech only after notice or consent, trusted-route approval and application of the anchor grant. Record decision metadata only, including policy version, outcome and scoped call/leg correlation.
 
 <!-- architecture-diagram: {"role":"sequence","covers":["runtime_coordination"]} -->
 ```mermaid
@@ -402,10 +422,10 @@ sequenceDiagram
    R->>T: Bind connected dialog and both media legs
    A->>S: Enter reserved RTP DTMF sequence on A ingress
    S->>T: Detected token with call and leg binding
-   T->>T: Check entitlement, opt-in and policy
+   T->>T: Verify canonical entitlement, opt-in and current route policy
    opt Eligible policy requires notice or explicit consent
      T->>I: Request prompt for bound B leg and challenge
-     I->>B: Deliver pre-processing notice and request response if required
+     I->>B: Disclose processing and stop control, request consent if required
      I-->>T: Bound prompt outcome
      opt Explicit consent required
        B->>S: Enter consent response on B leg
@@ -416,7 +436,7 @@ sequenceDiagram
      T->>G: Prepare both directions without call speech
      alt Qualified workers ready for the current epoch
        G-->>T: Confirm ready
-       T->>S: Authorize scoped media and bounded selector lease
+       T->>S: Authorize scoped media with approved route and bounded lease
        S-->>T: Acknowledge current grant
        Note over S,G: Directional speech follows Section 4.3
      else Preparation fails or times out
@@ -428,7 +448,32 @@ sequenceDiagram
  end
 ```
 
-For an active call, a complete reserved token on A ingress requests deactivation. Restore original voice and close the inference gate at the anchor before releasing translation state. A repeated token while activation is pending cancels that attempt. All prompts and control events use the carrier path. Translation becomes active only after the TAS observes the anchor's acknowledgement for the current epoch.
+The TAS records translation as active after the anchor acknowledges the current epoch. A repeated A token while activation is pending cancels that attempt. All prompts and keypad control use the carrier path.
+
+**Ongoing withdrawal.** In the lab, the approved policy and B-leg notice explain that B can enter `*88*` after the notice while the attempt awaits consent, prepares workers or has an active translation grant. The anchor binds the command to the current B ingress and call, using the same bounded prefix matching, event de-duplication, and ordered replay of incomplete or unmatched digits as the A-leg parser. In that window it consumes only a complete `*88*` and the separate `1` or `2` consent response during the explicit challenge. Single digits outside the consent challenge and all unmatched sequences retain normal keypad delivery. Outside the disclosed stop window, the B leg forwards every digit normally. Exclude routes and handsets where the stop command cannot be reliably delivered and announced in a supported language.
+
+A valid B stop, or A's `*87*` stop while active, withdraws the grant for both directions. The anchor latches the withdrawal for the rest of the base call, closes both speech taps, invalidates the epoch and flushes queued synthesized audio before selecting both original paths. The stop is enforced locally before any teardown request. The gateway and workers cancel outstanding requests and discard buffers for that epoch. Late or reordered output and grant updates are discarded at the anchor. The TAS records the scoped reason and policy version from the anchor, and a current withdrawal latch blocks all proposed or pending grants even if the TAS misses the first event. MVP policy requires a new eligible base call and fresh notice or consent after withdrawal or explicit refusal. A cancellation by A before a grant, or a technical fallback, can be followed by a fresh A request within the same base call if the current policy allows it. Policy can restrict or disable a route when these semantics cannot be delivered.
+
+
+<!-- architecture-diagram: {"role":"sequence","covers":["runtime_coordination"]} -->
+```mermaid
+sequenceDiagram
+ participant A as A handset
+ participant B as B handset
+ participant S as Carrier SBC anchor
+ participant T as IMS TAS
+ participant G as LTS gateway
+ B->>S: Enter reserved stop on the notified B leg
+ S->>S: Latch withdrawal, revoke grant and clear playout queues
+ S-->>A: Select original speech from B
+ S-->>B: Select original speech from A
+ S-->>T: Report withdrawal for the bound call and epoch
+ S-->>G: Cancel both directions and discard buffered content
+ G-->>S: Possible in-flight result from the old epoch
+ S->>S: Discard the old result
+ A->>S: Subsequent activation request on same base call
+ S-->>A: Original-voice service continues
+```
 
 ### 4.3 Media Processing Architecture
 
@@ -466,23 +511,27 @@ Use independent source conditioning and streaming ASR, MT and TTS per direction.
 
 <!-- architecture-diagram: {"role":"component_dependency","covers":["responsibility_homes","dependency_direction"]} -->
 ```mermaid
-flowchart LR
- Voice["Carrier original voice plane"]
- Grant{"Current consent and media grant"}
- ASR["Ephemeral audio and ASR"]
- MT["Ephemeral text and MT"]
- TTS["Ephemeral synthesis"]
- Out["Matching leg egress selector"]
- Audit["Metadata-only audit"]
- LI["Separate lawful-intercept path<br/>Subject to legal and security approval"]
- Voice --> Grant
- Grant -->|Open| ASR
- ASR --> MT --> TTS --> Out
- Grant -->|Outcome and policy version| Audit
- Voice -.->|Authorized carrier intercept| LI
+flowchart TB
+ subgraph Carrier["Carrier trust boundary"]
+   Voice["SBC and IVR<br/>Plaintext only inside trusted endpoints"]
+   Grant{"Consent and<br/>approved route grant"}
+   Audit["Outcome metadata"]
+   LI["Separate lawful intercept"]
+   Voice --> Grant
+   Grant -->|Decision metadata| Audit
+   Voice -.->|Authorised carrier intercept| LI
+ end
+ subgraph Route["Approved provider and region"]
+   Gateway["Trusted gateway"]
+   Worker["Trusted inference worker<br/>In-memory speech and text"]
+   Gateway <-->|Authenticated protected stream| Worker
+ end
+ Grant <-->|Protected media hops when authorised| Gateway
 ```
 
-Before the gate opens, carrier functions may play policy prompts and process keypad responses. No translation speech tap, audio buffer, transcript or inference session receives call speech. After authorization, keep speech and text buffers in memory only under the default processing policy. Close the gate, invalidate the current epoch and discard remaining queued content on termination or fallback. Restrict exceptions to independently authorized legal and explicit QA workflows. The working lawful-intercept assumption uses the carrier original voice plane and requires legal and carrier architecture validation.
+**Protected hops and trusted endpoints.** The carrier SBC terminates the approved media protection to bridge, select and fork media. The carrier IVR/MRF handles prompt media within the carrier trust boundary. The authorised gateway and the selected ASR/MT/TTS workers process the necessary plaintext audio or text inside explicitly trusted environments. Use the carrier's approved voice and access protection on the handset path, authenticated SRTP (or carrier-approved equivalent) on routed RTP hops where required by that path's profile, and mutually authenticated TLS for control and service streams, including approved provider ingress. Qualify each hop's identity, encryption, key handling and any interworking exception before permitting the route. Keep plaintext out of signaling, observability, diagnostic captures and durable storage on the standard service path.
+
+The carrier security and privacy policy publishes a versioned allowlist of provider and processor identities, region, permitted hops, supported languages, protected endpoints and retention terms for each complete route. Include every inference stage and downstream processor. Require in-memory service handling, approved deletion limits for transient buffers, and provider settings that disable audio/text logging, retention and training for standard calls. Keep separate, explicitly authorised lawful-intercept and opt-in quality workflows. Enforce the current route policy before preparation and before opening speech taps. Bind the route and policy version to the lease, and check approval on refresh. Missing, expired or mismatched provider, region, transport or retention approval denies the route. The same default-deny rule applies to regional overflow, cloud fallback and any later relocation. Original voice remains available if no route qualifies. A revoked route stops through the grant controls in Section 4.5.
 
 ### 4.5 Graceful Degradation Architecture
 
@@ -495,32 +544,39 @@ stateDiagram-v2
  state "Policy gate" as PolicyGate
  state "Prepare workers" as PrepareWorkers
  state "Translated voice" as TranslatedVoice
+ state "Original voice, stop latched" as WithdrawnVoice
  [*] --> ClassifyCall
  ClassifyCall --> OrdinaryVoice: designated exclusion or unknown
  ClassifyCall --> OriginalVoice: eligible lab call
  OriginalVoice --> PolicyGate: valid A activation token
- PolicyGate --> OriginalVoice: denied, cancelled, refused or timed out
+ PolicyGate --> OriginalVoice: denied, cancelled or timed out
  PolicyGate --> PrepareWorkers: valid policy outcome
  PrepareWorkers --> OriginalVoice: readiness failure or timeout
  PrepareWorkers --> TranslatedVoice: anchor applies bounded grant
- TranslatedVoice --> OriginalVoice: fault, expiry, deactivation or binding change
+ TranslatedVoice --> OriginalVoice: technical fault, expiry or invalid binding
  OrdinaryVoice --> [*]: call ends
  OriginalVoice --> [*]: call ends
  PolicyGate --> [*]: call ends
  PrepareWorkers --> [*]: call ends
  TranslatedVoice --> [*]: call ends
+ PolicyGate --> WithdrawnVoice: explicit refusal or B stop after notice
+ PrepareWorkers --> WithdrawnVoice: B stop
+ TranslatedVoice --> WithdrawnVoice: A or B withdraws
+ WithdrawnVoice --> [*]: call ends
 ```
 
-The anchor keeps both original routes and their base-call resources available throughout the call. The translation grant has a local expiry, renewed only while the control path and both translation directions are healthy. The anchor uses local media-health checks and a bounded response deadline for admitted speech work. It can revoke without a gateway or TAS response. On failure, close both speech taps, fence the failed epoch and select original A → B and B → A before translation teardown. Late packets and stale control messages cannot reinstate the failed epoch. Retain ordinary carrier call signaling and release behavior. Use a short carrier prompt when available without delaying fallback.
+The anchor keeps both original routes and their base-call resources available. Its bounded grant renews only while the approved route, control path and both directions remain healthy. On local fault, backlog violation, authorized route revocation, withdrawal or expiry, the anchor closes both speech taps, fences the old epoch, flushes queued translated audio and selects original A → B and B → A before teardown. It can do this while the gateway or TAS is unreachable. Late packets and stale control messages cannot reopen an old grant. Use a short carrier notice when available without delaying fallback.
 
 | Condition | MVP behavior |
 |-----------|--------------|
-| **MEC unavailable before activation** | Keep original voice during preparation. Use a qualified regional path only when current policy and path eligibility allow it. Apply the target and any notice for the actual path. |
+| **MEC unavailable before activation** | Keep original voice during preparation. An alternate path, including cloud, requires current provider, region, hop and retention approval. Apply notice and targets for the selected path. |
 | **Worker or gateway failure, one direction stalled, or control path lost during translation** | The anchor restores both directions to original voice on local detection or lease expiry. Sustained silence alone is normal. An admitted speech segment with no output by its configured deadline triggers fallback. |
-| **Capacity or model recovery** | Keep original voice after fallback. A fresh A-leg request starts a new policy gate and epoch and may select a healthy qualified path. |
+| **Capacity or model recovery** | OSS may open approved paths to new admission. After technical fallback the TAS can use a fresh A request to evaluate current gates and issue a new epoch. Honor any withdrawal or refusal latch. |
 | **Anchor or underlying voice network failure** | Use the carrier's base voice resilience procedures. Test those independently of LTS failure isolation. |
 
-Lab acceptance uses a proposed one-second maximum grant lifetime from the last valid refresh and a 250 ms maximum to restore original playout after locally detected failure or grant expiry, measured with continuous test speech in both directions. Use a proposed two-second admitted-work deadline for the qualified short-phrase corpus. Treat these as provisional controls and verify behavior at the selected anchor.
+Lab acceptance uses a proposed one-second maximum grant lifetime from the last valid refresh and a 250 ms maximum to restore original playout after local detection, withdrawal or grant expiry. Measure with continuous test speech in both directions. Use a proposed two-second first-output deadline for admitted work in the qualified short-phrase corpus and the separate outstanding-age cap in Section 3.2.
+
+**Authority during a call.** OSS and its placement controller observe health and adjust capacity, circuit breakers, and model or route eligibility for new admissions. They may drain a worker by refusing new work while preserving its active grants. The anchor owns local active-call stop, original-voice selection and grant expiry. The TAS owns the request for a fresh epoch after a new A-leg activation attempt. An authorised carrier policy or security revocation is enforced through the TAS and the anchor's grant and expiry controls. OSS monitors those events and has no direct active-call reroute or lease authority.
 
 ### 4.6 5G-Advanced Technical Core
 
@@ -563,9 +619,9 @@ PDU Sets are the Rel-18 grouped-media concept used as a reference for media QoS.
 
 The serving RAN and operator mobility procedures govern radio handover. In 5GS, AMF coordinates applicable core mobility signaling and SMF manages PDU-session and UPF path updates within its authority. Use the equivalent carrier procedures on supported 4G and inter-RAT paths. LTS consumes an allowed advisory or a committed connectivity observation through operator-approved exposure. The application controller selects and optionally prepares workers using reachability, service health, capacity, data location, consent scope and any available network analytics. NWDAF may inform this decision. The radio handover proceeds independently of that decision.
 
-**MVP:** Keep the call's worker while the carrier voice anchor, bound participants, policy and worker reachability remain valid. If the worker becomes unavailable, the anchor immediately follows the failure controls in Section 4.5. A new activation request may select a qualified MEC or regional worker through the consent gate. If the underlying call or its participant/media binding is lost, the carrier handles call continuity and LTS invalidates the grant. The MVP assumes the selected carrier anchor can survive the supported mobility cases and receive any binding changes. Validate that with the selected topology and devices.
+**MVP:** Keep the worker while carrier anchor, bound participants, policy and reachability stay valid. If the worker becomes unavailable, the anchor applies Section 4.5. A fresh eligible A request may select an approved route after the TAS qualifies its current gates. If the underlying call or binding is lost, the carrier owns base-call continuity and the anchor invalidates the grant. Verify stable anchor continuity and prompt binding updates on the selected topology and devices.
 
-**Later option:** The LTS controller can warm an eligible destination without speech and propose a move. Qualify readiness and the data and policy boundary again. If the carrier path and existing worker are healthy, keep that worker until the media anchor can install a new epoch and validate both directional associations at a bounded speech boundary. During cutover, original voice remains selectable. Default to fresh worker context and drop stale output. Any content-bearing state transfer needs separately approved scope and verification. If preparation fails, keep the current authorized path when viable. If neither path is viable, close the grant and restore original voice. This proposal assumes approved event exposure, reachable workers and compatible anchoring. Seamless active-session relocation remains a separate qualification.
+**Later option:** A separately authorized carrier program can qualify live relocation. The LTS controller may prepare an approved destination without speech and propose a fresh epoch at a bounded speech boundary. Qualify current policy, provider, region, protected hops and retention again. Keep the healthy worker if preparation fails. When neither path qualifies, the anchor restores original voice. Default to fresh worker context. Content-bearing state transfer needs separate approval. The MVP and OSS fault controls leave live relocation out of scope.
 
 <!-- architecture-diagram: {"role":"sequence","covers":["runtime_coordination"]} -->
 ```mermaid
@@ -605,7 +661,7 @@ Use the directional bindings in Section 4.3. A ingress feeds A-to-B processing a
 |-------|--------------------|
 | SEPP | Translation metadata and media control across PLMN boundaries must be validated against TS 33.501 and roaming architecture before implementation |
 | Lawful intercept | Home PLMN pre-translation anchoring is a working assumption pending legal and security architecture validation |
-| Data handling | Default path is in-memory only; persistent storage is limited to lawful or explicit QA cases |
+| Data handling | Apply the trusted endpoint, hop protection, provider, region and default-deny retention rules in Section 4.4 to all paths, including roaming and regional cloud |
 | Roaming policy | Service is enabled only in eligible roaming markets with compliance approval |
 
 ---
@@ -638,7 +694,7 @@ This section maps blueprint capabilities to TM Forum artifacts using local mappi
 ```mermaid
 graph TB
  subgraph Translation_Service["Live Translation Service"]
- Service[Translation Platform]
+ Service[IMS TAS and LTS telemetry]
  end
  
  subgraph BSS["Business Support Systems"]
@@ -656,6 +712,7 @@ graph TB
  subgraph Order["Order Management"]
  OMS[Order Management]
  Provisioning[Service Provisioning]
+ EntStore[Canonical Service Entitlement Store]
  end
  end
  
@@ -669,7 +726,7 @@ graph TB
  FM[Fault Management]
  PM[Performance Management]
  TM[Testing & Diagnostics]
- SA[Service Activation]
+ SA[Service Assurance]
  end
  subgraph Configuration["Configuration Management"]
  CMDB[Configuration DB]
@@ -677,20 +734,21 @@ graph TB
  end
  end
  
- Service --> CRM
- Service --> BRM
- Service --> OMS
+ Service -->|Read subscriber opt-in| CRM
+ Service -->|Grant usage events| BRM
  CRM --> Rating
  CRM --> Invoicing
  OMS --> Provisioning
- Provisioning --> Service
+ Provisioning -->|Versioned entitlement writes| EntStore
+ Provisioning -->|Register and reconcile charging| BRM
+ Service -->|Read entitlement per activation| EntStore
  Service --> NMS
  Service --> Resource
  Service --> ServiceInst
  Service --> FM
  Service --> PM
  Service --> TM
- Service --> SA
+ Service -->|Grant and fallback outcomes| SA
  FM --> CMDB
  PM --> CMDB
  SA --> CMDB
@@ -704,49 +762,23 @@ graph TB
 #### 5.3.1 Customer Relationship Management (CRM)
 
 ```mermaid
-graph TB
- subgraph CRM["CRM Integration Points"]
- subgraph Profile["Customer Profile"]
- P1[Subscriber Profile]
- P2[Language Preferences]
- P3[Privacy Settings]
- P4[Service Eligibility]
- end
- subgraph Consent["Consent Management"]
- C1[One-time Opt-in]
- C2[Translation Processing Consent]
- C3[Data Processing Consent]
- C4[Non-Subscriber Acknowledgment]
- end
- subgraph History["Usage History"]
- H1[Translation Usage Logs]
- H2[Quality Feedback]
- H3[Support Tickets]
- end
- end
- 
- subgraph Translation["Translation Service"]
- TS[Translation Platform]
- end
- 
- TS --> P1
- TS --> P2
- TS --> P3
- TS --> P4
- P1 --> C1
- P2 --> C2
- P3 --> C3
- P4 --> C4
- TS --> H1
- TS --> H2
- TS --> H3
+flowchart LR
+ Portal["Portal / customer support"]
+ CRM["CRM<br/>Profile, preferences and opt-in"]
+ Store["BSS Entitlement Store<br/>Effective service entitlement"]
+ TAS["IMS TAS"]
+ Assurance["Approved assurance metadata"]
+ Portal -->|Manage profile and opt-in| CRM
+ TAS -->|Read current opt-in| CRM
+ TAS -->|Read active status and revision| Store
+ TAS -->|Report scoped consent and withdrawal outcomes| Assurance
 ```
 
 **CRM Requirements:**
 
 | Requirement | Description | Integration Method |
 |-------------|-------------|-------------------|
-| **Subscriber Profile** | Store eligibility, plan type, device info | REST API |
+| **Subscriber Profile** | Store customer and plan-eligibility attributes. The BSS Entitlement Store owns effective service entitlement. | REST API |
 | **Language Preferences** | Default source/target languages, auto-detect setting | REST API |
 | **Privacy Settings** | Opt-in/out flags, consent history | REST API |
 | **Consent Management** | GDPR-compliant consent capture and versioning | REST API |
@@ -757,54 +789,34 @@ graph TB
 #### 5.3.2 Billing & Revenue Management
 
 ```mermaid
-graph LR
- subgraph Billing["Billing System Architecture"]
- subgraph Rating["Rating Engine"]
- R1[Subscription Rating]
- R2[Plan Logic]
- end
- subgraph Charging["Charging"]
- C1[Online Charging OCS]
- C2[Offline Charging CDF]
- C3[Tier Management]
- end
- subgraph Invoicing["Invoicing"]
- I1[Invoice Generation]
- I2[Bill Presentation]
- I3[Payment Processing]
- end
- end
- 
- subgraph Translation["Translation Service"]
- TS[Translation Platform]
- Events[Usage Events]
- end
- 
- subgraph Pricing["Pricing Models"]
- M1[Subscription Tiers]
- M2[Annual Discounts]
- M3[Enterprise Custom]
- end
- 
- TS --> Events
- Events --> R1
- R1 --> C1
- C1 --> I1
- C2 --> I1
- R2 --> M1
- R2 --> M2
- R2 --> M3
+flowchart LR
+ Provision["Provisioning"]
+ Store["Canonical entitlement and billing event"]
+ Charging["Charging registration<br/>Stable operation key"]
+ Billing["Recurring billing<br/>Activation effective time"]
+ TAS["IMS TAS"]
+ Usage["Per-call usage<br/>Deduplicated by epoch"]
+ Ops["Billing Operations<br/>Reconciliation"]
+ Provision -->|Stage and commit| Store
+ Provision <-->|Register and query outcome| Charging
+ Store -->|Committed activation event| Billing
+ TAS -->|Read entitlement per request| Store
+ TAS -->|Anchor-confirmed start and stop| Usage
+ Usage -->|Allowances and reporting| Billing
+ Store --> Ops
+ Charging --> Ops
+ Billing --> Ops
 ```
 
 **Billing Requirements (Subscription Model):**
 
 | Requirement | Description | Integration Method |
 |-------------|-------------|-------------------|
-| **Subscription Rating** | Rate subscription tiers monthly (not per-minute) | Diameter/REST API |
-| **Usage Event Capture** | Capture start/stop timestamps, language pair, duration | Event streaming (Kafka) |
+| **Subscription Rating** | Rate subscription tiers monthly from the committed effective time. | Approved carrier charging interface |
+| **Usage Event Capture** | Record anchor-confirmed start and stop by call and epoch. Reconcile retries and incomplete pairs. | Durable event delivery, with receiver deduplication |
 | **Plan Logic** | Support subscription tiers (Free, Basic, Premium, Enterprise) | Rating engine config |
 | **Tier Management** | Free tier, Basic ($9.99/month), Premium ($19.99/month) | Product catalog |
-| **Invoice Line Items** | Monthly recurring charge, plan details | Billing system integration |
+| **Invoice Line Items** | Monthly recurring charge from the committed paid activation effective time. | Idempotent billing activation event and reconciliation |
 | **Prorated Billing** | Handle mid-cycle plan changes, suspensions | Billing system logic |
 | **Business Billing** | Consolidated invoices for enterprise accounts | Business billing system |
 
@@ -846,28 +858,35 @@ graph TB
 
 ```mermaid
 sequenceDiagram
- participant Customer as Customer
- participant Portal as Self-Service Portal
- participant OMS as Order Management
- participant CRM as CRM
- participant Provisioning as Provisioning
- participant TS as Translation Service
- 
- Customer->>Portal: Subscribe to Live Translation
- Portal->>OMS: Create order
- OMS->>CRM: Validate eligibility
- CRM-->>OMS: Eligible
- OMS->>CRM: Capture consent
- CRM-->>OMS: Consent recorded
- OMS->>OMS: Check inventory (available)
- OMS->>Provisioning: Provision service
- Provisioning->>TS: Enable subscriber
- TS-->>Provisioning: Service active
- Provisioning-->>OMS: Provisioning complete
- OMS->>OMS: Update order status
- OMS-->>Portal: Order complete
- Portal-->>Customer: Subscription confirmation
+ participant P as Portal and order management
+ participant C as CRM
+ participant V as Provisioning
+ participant E as Service Entitlement Store
+ participant B as Charging and Billing Ops
+ P->>C: Verify profile eligibility and subscriber opt-in
+ P->>V: Fulfil subscription revision
+ V->>E: Stage pending entitlement
+ V->>V: Verify service setup and record operation key
+ V->>B: Ensure charging registration with stable key
+ alt Durable registration receipt for current revision
+   B-->>V: Confirm prepared registration
+   V->>E: Commit active entitlement and billing event atomically
+   E-->>V: Return effective time and committed revision
+   E-->>B: Publish activation event for recurring billing
+   V-->>P: Confirm paid entitlement activation
+ else Registration missing, failed or outcome unknown
+   V->>B: Query by key and reconcile partial or unknown outcome
+   V-->>P: Report pending or confirmed failure
+ end
 ```
+
+**Entitlement and billing authority.** The durable BSS Service Entitlement Store owns the versioned subscriber entitlement. Provisioning is the controlled writer, acting on the order, with one ordered transition for each subscription revision. CRM owns subscriber opt-in, preferences and profile data. The TAS reads the canonical entitlement and current opt-in at every activation and checks the current call's consent separately. The store exposes plan, status, revision and effective time by subscription. Missing, stale or unresolved entitlement keeps original voice. Service activation reads use the canonical store or an authority-validated view with equivalent current revision guarantees. CRM, order status and charging registration can expose status to users without authorizing calls.
+
+**Paid activation point.** Provisioning stages the entitlement as pending and requests charging registration with a stable operation key. First confirm service setup and a durable charging registration receipt for the same subscription revision. Then atomically commit the BSS entitlement as active, its effective time, and a durable billing activation event to publish. That committed effective time starts recurring subscription billing. Registration holds prepared charging state until charging consumes the activation event idempotently. An order may complete only after the active entitlement is confirmed. A handset's per-call translation grant is a separate event. Publish usage start when the anchor acknowledges the live grant. Stop usage at grant end, original-voice restore or call release, whichever first ends translation. Use the bound call and epoch plus event kind to deduplicate start and stop. Rate the monthly paid plan as specified and use per-call usage for allowance and reporting.
+
+**Registration, retry and recovery.** Provisioning persists the operation key, requested revision and payload fingerprint before dispatch. The key binds subscription, order, operation and desired revision. Charging returns the same recorded outcome for a replay with the same payload and rejects a conflicting payload under that key. After timeout, query charging by that key before retrying and use the same key for every replay of the same operation. Stop automatic retries after the agreed bounded reconciliation window and route the unresolved case to Billing Operations. Keep pending entitlement unavailable until the outcome is confirmed. Use version checks to fence stale results and concurrent order changes. Do not treat an unknown acknowledgement as a decline. Re-read an uncertain entitlement commit and its durable activation event before compensating or retrying.
+
+Billing Operations owns reconciliation of unmatched registration, entitlement and invoice records, with Provisioning executing entitlement repair. If registration succeeded and service setup or commit definitively failed, reconcile and cancel the unused registration or staged entitlement with its own linked idempotent action. If activation committed and billing delivery is missing, replay the durable activation event with the same ID and effective time. Reconcile usage received before activation against this record before counting it. Keep unresolved cases pending or restricted until accountable operators resolve them, with no duplicate entitlement or charge. Trace registration, activation, compensation and reconciliation through their receipts without call content.
 
 **Order Management Requirements:**
 
@@ -877,10 +896,10 @@ sequenceDiagram
 | **Eligibility Validation** | Check subscriber eligibility, plan compatibility | REST API to CRM |
 | **Consent Capture** | Capture subscriber opt-in for provisioning. Resolve other-party policy per call at the TAS. | REST API to CRM for subscriber opt-in |
 | **Inventory Check** | Ensure sufficient capacity for new subscribers | REST API to inventory |
-| **Provisioning Workflow** | Orchestrate service activation across systems | Order orchestration engine |
-| **Order Status Tracking** | Real-time order status updates | REST API |
+| **Provisioning Workflow** | Confirm setup and charging registration, then commit active entitlement and billing event. Reconcile partial and unknown outcomes. | Ordered subscription revisions and durable receipts |
+| **Order Status Tracking** | Publish pending, failed or complete from provisioning evidence. A complete order requires confirmed durable entitlement. | Read model over order outcome |
 | **Modification Handling** | Plan changes, upgrades, downgrades | REST API |
-| **Termination Handling** | Graceful deactivation, data purge | REST API |
+| **Termination Handling** | Commit a new inactive entitlement revision and reconcile charging. At in-call checks enforce carrier policy and anchor grant controls. | Versioned entitlement and billing interfaces |
 
 ### 5.4 Operational Support Systems (OSS)
 
@@ -948,58 +967,30 @@ graph TB
 #### 5.4.2 Fault Management
 
 ```mermaid
-graph TB
- subgraph FM["Fault Management"]
- subgraph Detection["Fault Detection"]
- D1[Health Checks]
- D2[Threshold Alerts]
- D3[Pattern Detection]
- end
- subgraph Classification["Fault Classification"]
- C1[Severity: Critical/Major/Minor]
- C2[Impact: Service/Network/Customer]
- C3[Type: Hardware/Software/Network]
- end
- subgraph Escalation["Escalation & Notification"]
- E1[Email/IM Alerts]
- E2[PagerDuty Integration]
- E3[Management Dashboard]
- end
- subgraph Resolution["Resolution Workflow"]
- R1[Auto-Remediation]
- R2[Ticket Creation]
- R3[Root Cause Analysis]
- end
- end
- 
- subgraph Translation["Translation Service"]
- TS[Translation Platform]
- end
- 
- TS --> D1
- TS --> D2
- TS --> D3
- D1 --> C1
- D1 --> C2
- D1 --> C3
- C1 --> E1
- C2 --> E2
- C3 --> E3
- E1 --> R1
- E2 --> R2
- E3 --> R3
+flowchart TB
+ Anchor["Carrier SBC anchor<br/>Local active-call fallback"]
+ TAS["IMS TAS<br/>Fresh activation request and epoch"]
+ Worker["Gateway and workers<br/>Health and backlog"]
+ OSS["OSS<br/>Correlate, page and investigate"]
+ Admit["Admission controls<br/>New grants only"]
+ Anchor -->|Grant and fallback outcomes| OSS
+ Worker -->|Path telemetry| OSS
+ OSS -->|Pause, drain or limit new work| Admit
+ TAS -->|Consult for new requests| Admit
+ TAS -->|New qualified grant| Anchor
 ```
 
 **Fault Management Requirements:**
 
-| Fault Type | Detection Method | Alert Threshold | Auto-Remediation |
-|------------|------------------|-----------------|------------------|
-| **Service Down** | Health check failure | Immediate | Restart service |
-| **High Latency** | Qualified endpoint cohort misses its Section 3.2 p95 target under the Section 5.4.3 sample rule | Major | Inspect access and inference stage telemetry |
-| **Low Accuracy** | Confidence <80% for 10min | Minor | Switch model |
-| **GPU Failure** | Hardware health check | Critical | Failover to standby |
-| **Network Congestion** | Packet loss >5% | Major | Route to alternate MEC |
-| **MEC Site Unavailable** | Heartbeat loss | Critical | Route to cloud fallback |
+| Fault or signal | OSS response | Active-call owner and behavior |
+|-----------------|--------------|--------------------------------|
+| **Service, GPU or MEC failure** | Page on technical misses. Quarantine the unhealthy path for new admissions and restore standby capacity under the approved route policy. | Carrier anchor revokes locally on detected failure or lease expiry and restores both original directions. |
+| **Congestion, latency or sustained backlog** | Inspect the affected path and direction. Limit new admissions if the path cannot meet its approved operating envelope. | Anchor enforces the current grant's admitted-work and oldest-outstanding-age caps. |
+| **Low ASR confidence or drift** | Open a language-pair investigation under Section 5.4.4. | Keep healthy grants on the approved version. |
+| **Site recovery or approved alternate** | Restore new admissions on qualified paths after the recorded health and policy checks. | TAS accepts a fresh A request through the gates in Section 4.2. Base calls remain on original voice until a new grant is applied. |
+| **Original voice fallback fails** | Page the carrier voice owner independently of translation health. | Carrier voice incident procedures apply. |
+
+Changes to OSS admission settings never replace an active grant. The carrier security and policy revocation path remains governed as described in Section 4.5.
 
 #### 5.4.3 Performance Management
 
@@ -1017,9 +1008,9 @@ graph LR
  PA3[Capacity Planning]
  end
  subgraph Optimization["Optimization"]
- PO1[Auto-scaling]
- PO2[Load Balancing]
- PO3[Model Optimization]
+ PO1[Capacity for new admissions]
+ PO2[Qualified new-route selection]
+ PO3[Investigate model drift]
  end
  end
  
@@ -1053,75 +1044,54 @@ graph LR
 
 | Measure | Target or use | Collection and aggregation | Retention |
 |---------|---------------|----------------------------|-----------|
-| **Translated speech onset** | p95 ≤750 ms on 5G + MEC and ≤1,250 ms on 4G + regional cloud | Instrumented handset probes every 15 minutes per path and direction using Section 3.2. Report a rolling 24 h p95 with ≥60 probes per path/direction. Show target misses, no-result counts, sample counts and insufficient samples. | 90 days, timing and outcome metadata |
+| **Translated speech onset** | Report against the original 500/1,000 ms service objectives and the 750/1,250 ms lab targets | Instrumented handset probes every 15 minutes per qualified path and direction. Use the Section 3.2 endpoint definition and a rolling 24 h p95 with ≥60 probes per path/direction. Show late, wrong and missing results and the sample count. | 90 days, timing and outcome metadata |
 | **Access and stage timings** | Diagnose latency against the illustrative Section 3.2 allocations | Correlate anchor and worker timestamps per direction and unit. Publish stage distributions separately with path, codec, pair and load tags. | 90 days, metadata only |
 | **Activation** | Two separate p95 ≤3 s spans in Section 3.2 | Measure accepted-code-to-prompt and successful-policy-gate-to-media-selection. Count refused, timed out, denied and preparation failures separately. | 90 days, metadata only |
-| **Voice fallback** | Confirm original-voice restoration and surface route failures | Count grant drop and path changes by reason. Measure restore interval using the anchor transition plus handset evidence in the lab. Keep fallback and mobility cohorts separate from steady-state translated speech onset. | 90 days, metadata only |
-| **Realtime quality proxy** | ASR confidence >0.85 median and repeat-turn rate <15% | Per-call metadata | 90 days |
-| **Translation quality benchmark** | ≥0.82 COMET and ≥4.2/5 human adequacy on opt-in samples | Weekly batch | 365 days, opt-in corpus only |
-| **Concurrent calls** | Peak 100K | Every 10 seconds | 365 days |
+| **Base voice continuity and fallback** | Measure original-voice restoration independently of translation service availability | Record grant drop, restore interval and cause. Use handset evidence for the lab and report technical fallback as a translation miss. | 90 days, metadata only |
+| **Realtime quality proxy** | Confidence and repeat-turn trends trigger investigation by direction under Section 5.4.4 | Per-call metadata | 90 days |
+| **Translation quality benchmark** | ≥0.82 COMET and ≥4.2/5 human adequacy for each offered direction on a pinned approved corpus | At candidate promotion and periodic reassessment | Approved corpus and evidence retention |
+| **Simultaneous translated calls** | 100,000+ aggregate rollout objective at a documented mix | Count unique active two-direction grants by access path, location and language mix. Report peak and trial load separately. | 365 days, metadata only |
 | **GPU utilization** | <80% average | Every 5 seconds | 90 days |
 | **Error rate** | <0.1% | Every call | 90 days |
+| **Translation availability** | 99.99% monthly rollout objective over eligible demand | Correlate attempts, grant and terminal events under Section 3.2. Report fallback and unknown outcomes, with probes separate. | 90 days, metadata only |
+| **Sustained lag and backlog** | Proposed p95 ≤3.5 s completion lag and 3 s anchor age cap in lab | Use complete dialogue probes with overlap and interruption. Record per-direction outstanding age, queue depth, late/missing units and technical fallback events. | 90 days, metadata only |
 
-Alert on each qualified path/direction independently when the rolling endpoint p95 misses its target or probe coverage is insufficient. Page on failed original-voice fallback independently of translation performance. Use anchor and worker telemetry for triage. Time stamps taken inside the network exclude handset capture or playout and serve as diagnostics. Retain the source scripts and reference translations for synthetic probes under the test corpus policy. Production measurements use timing and status metadata only.
+Alert separately on first-unit onset, sustained dialogue lag and backlog by path and direction. Report insufficient probes, technical fallback and translation availability using Sections 3.2 and 4.5. Page the carrier voice owner on failed original-voice fallback. Anchor and worker timings support diagnosis. Production telemetry carries timing, IDs and outcomes under the metadata policy.
 
 #### 5.4.4 Service Assurance
 
 ```mermaid
-graph TB
- subgraph SA["Service Assurance"]
- subgraph Testing["Active Testing"]
- AT1[Synthetic Call Tests]
- AT2[Language Pair Tests]
- AT3[Quality Tests]
- end
- subgraph Monitoring["Passive Monitoring"]
- PM1[Real Call Monitoring]
- PM2[Customer Feedback]
- PM3[Complaint Analysis]
- end
- subgraph Reporting["Reporting"]
- R1[SLA Reports]
- R2[Quality Reports]
- R3[Executive Dashboards]
- end
- end
- 
- subgraph Translation["Translation Service"]
- TS[Translation Platform]
- end
- 
- subgraph QA["Quality Assurance"]
- QA1[Sample Transcriptions]
- QA2[Human Review]
- QA3[Model Tuning]
- end
- 
- AT1 --> TS
- AT2 --> TS
- AT3 --> TS
- TS --> PM1
- PM1 --> QA1
- QA1 --> QA2
- QA2 --> QA3
- QA3 --> R2
- AT1 --> R1
- PM2 --> R2
- PM3 --> R2
- R1 --> R3
- R2 --> R3
+flowchart LR
+ Live["Service telemetry and feedback<br/>Metadata only"]
+ OSS["OSS / Model Quality Engineering<br/>Investigate by language direction"]
+ Corpus["Approved synthetic, licensed<br/>or opt-in evaluation corpus"]
+ Assess["Pinned baseline and candidate<br/>COMET and human adequacy"]
+ Release["Carrier release approval"]
+ New["Canary or prior qualified version<br/>New admissions"]
+ Live -->|Trigger investigation| OSS
+ Corpus --> Assess
+ OSS -->|Scope evaluation| Assess
+ Assess -->|Per-direction evidence| Release
+ Release --> New
+ New -->|Version and outcome telemetry| OSS
 ```
 
 **Service Assurance Requirements:**
 
 | Assurance Function | Description | Frequency |
 |--------------------|-------------|-----------|
-| **Synthetic Call Testing** | Automated test calls in all language pairs | Every 15 minutes |
-| **Quality Monitoring** | MOS + proxy quality signals for all calls; COMET/human review on opt-in sampled corpus | Real-time + weekly |
-| **SLA Monitoring** | Track proposed endpoint targets by path and direction, availability and original-voice fallback separately | Real-time telemetry and rolling endpoint windows |
+| **Synthetic Call Testing** | Probe qualified path and direction cohorts independently. Exercise complete dialogue and failover cases separately. | Every 15 minutes for onset cohorts; dialogue and fault trials per release plan |
+| **Quality Monitoring** | Investigate confidence and repeat-turn trends. Evaluate per-direction COMET and blinded human adequacy on approved pinned corpora. | Signals continuously, evaluation on the release schedule |
+| **SLA Monitoring** | Report eligible-demand translation availability, original-voice continuity and simultaneous translated capacity independently. Track onset and sustained lag by path and direction. | Real-time telemetry, rolling probe windows and monthly availability |
 | **Customer Feedback** | In-call rating, post-call surveys | Per call (optional) |
-| **Model Quality Tracking** | Translation accuracy trend analysis | Daily |
+| **Model Quality Tracking** | Model Quality Engineering investigates trends and drift. Candidate promotion and rollback follow the release gate below. | Daily trend review and before model changes |
 | **Compliance Auditing** | Privacy, regulatory compliance checks | Monthly |
+
+**Model quality and release control.** ASR confidence, repeat-turn rate, feedback and drift signals open an investigation. They are proxy signals and can reflect codec, noise, routing or input changes. Model Quality Engineering investigates by language pair and direction using synthetic, licensed, or explicitly opted-in data approved for that purpose. Standard call traffic contributes metadata only. No confidence threshold initiates retraining, switches an active model, or authorizes new data collection.
+
+Before promotion, record the immutable candidate ASR/MT/TTS and calibration versions, COMET evaluator checkpoint and configuration, corpus manifest and split, language directions, normalization and adjudication method, and the previous approved baseline. Keep the evaluation corpus separate from training data. Report COMET and blinded human adequacy for each offered direction and agreed test cohorts, including sampling and uncertainty. Preserve the objectives of COMET ≥0.82 and human adequacy ≥4.2/5 for each offered direction on the agreed benchmark. Require the candidate to meet the approved quality and non-regression gates, including applicable latency, backlog and original-voice recovery checks. Keep insufficiently covered directions on a qualified version or closed to new admission.
+
+Model Quality Engineering owns the evaluation evidence. The carrier release authority approves the exact route and model versions for a canary of new admissions and records rollback triggers and the previous qualified version. OSS monitors and may pause new admissions or route them to the approved rollback version under that change record. Healthy active grants stay pinned to their approved version. If a release loses route, policy or security approval, the authorised control path revokes affected grants through the anchor and restores original voice. Investigate the rollback and require new evidence for another promotion.
 
 #### 5.4.5 Configuration Management
 
@@ -1137,11 +1107,11 @@ graph TB
  subgraph Changes["Change Management"]
  CH1[Change Requests]
  CH2[Approval Workflow]
- CH3[Deployment Automation]
+ CH3[Approved new-admission rollout]
  end
  subgraph Tracking["Version Control"]
  VC1[Git for Code]
- VC2[Model Registry]
+ VC2[Pinned route and model registry]
  VC3[Config Versioning]
  end
  end
@@ -1170,8 +1140,8 @@ graph TB
 
 | Configuration Type | Versioning | Approval | Rollback |
 |-------------------|------------|----------|----------|
-| **AI Models** | Model registry with versioning | Technical review | Automatic |
-| **Service Config** | Git-based, PR workflow | Change manager | Manual |
+| **AI Models** | Pin full model, route, evaluator and corpus versions in the registry | Carrier release authority reviews the per-direction evidence and change record | Qualified prior version for new admissions. Use the authorized anchor revocation path when required. |
+| **Service Config** | Version and approve policy for new admissions | Change manager and relevant policy owner | Revert admission settings. The anchor retains active fallback authority. |
 | **Network Config** | Network device versioning | Network engineering | Manual |
 | **Pricing Config** | Product catalog versioning | Product owner | Manual |
 
@@ -1179,42 +1149,28 @@ graph TB
 
 ```mermaid
 sequenceDiagram
- participant Sub as Subscriber
- participant Portal as Self-Service Portal
- participant OMS as Order Management
- participant CRM as CRM
- participant INV as Inventory
- participant PROV as Provisioning
- participant TS as Translation Service
- participant OCS as Online Charging
- participant FM as Fault Management
- participant PM as Performance Management
- 
- Sub->>Portal: Subscribe to Translation
- Portal->>OMS: Create order
- OMS->>CRM: Validate eligibility
- CRM-->>OMS: Eligible
- OMS->>CRM: Capture consent
- CRM-->>OMS: Consent recorded
- OMS->>INV: Check inventory
- INV-->>OMS: Capacity available
- OMS->>PROV: Initiate provisioning
- PROV->>TS: Enable subscriber
- TS-->>PROV: Service active
- PROV->>OCS: Register charging
- OCS-->>PROV: Registered
- PROV-->>OMS: Provisioning complete
- OMS-->>Portal: Order complete
- 
- Note over Sub,PM: Service Active Phase
- Sub->>TS: Use translation service
- TS->>OCS: Send usage events
- TS->>FM: Health checks
- TS->>PM: Send metrics
- 
- alt Fault Detected
- FM->>OMS: Create incident
- OMS->>PROV: Remediation
+ participant S as Carrier SBC anchor
+ participant T as IMS TAS
+ participant E as BSS Entitlement Store
+ participant C as CRM opt-in
+ participant B as Charging
+ participant O as OSS
+ S->>T: Report fresh A-leg request
+ T->>E: Read current durable entitlement
+ T->>C: Read current opt-in
+ alt Active entitlement and current per-call gates satisfied
+   T->>S: Issue scoped grant for a fresh epoch
+   S-->>T: Confirm live grant
+   T-->>B: Send idempotent usage start for call and epoch
+   S-->>O: Report grant and health telemetry
+   opt Active fault or stop
+     S->>S: Close gates and select both original paths
+     S-->>T: Report grant ended
+     T-->>B: Send idempotent usage stop for call and epoch
+     S-->>O: Report fallback outcome
+   end
+ else Entitlement or another gate unresolved
+   T-->>S: Continue original voice
  end
 ```
 
@@ -1225,29 +1181,28 @@ This subsection preserves the detailed V3 BSS/OSS design and adds the V4 TMF ODA
 
 #### 5.6.1 Converged Charging
 
-The service is mapped to service-based charging and subscription management.
+Section 5.3.3 defines the durable provisioning and charging boundary. Subscription entitlement takes effect at BSS activation commit after charging registration. Carry the committed activation event and the per-call usage events under separate keys. Validate the operator's charging interfaces and any quota reservation before rollout.
 
 | Blueprint Tier | Charging / BSS Interpretation | TMF API |
 |----------------|-----------------------|---------|
 | Free (100 min) | Usage capture and consumption visibility; quota/reservation behavior requires charging design validation | TMF635 Product Usage Management; TMF677 Usage Consumption where consumption reporting is required |
-| Basic / Premium | Usage records feed rating/billing; customer bill retrieval and invoice presentation use bill management | TMF635 Usage Management; TMF678 Customer Bill |
+| Basic / Premium | Recurring charges use the committed entitlement effective time. Usage events support allowances and reporting. | TMF635 Usage Management; TMF678 Customer Bill |
 | Enterprise | Product order and service order handling for enterprise bundles, terms, and activation | TMF622 Product Ordering; TMF641 Service Ordering |
 
 #### 5.6.2 Autonomous Management
 
-The OSS layer is aligned to autonomous network operations.
-
 | Capability | Behavior |
 |------------|----------|
-| Self-healing | If ASR confidence falls below threshold, the platform retrains or reallocates resources without manual intervention |
-| Energy efficiency | Predictive load data allows translation GPU clusters to enter deep dormant states off-peak |
-| Closed-loop control | Consume approved network advisories for worker capacity and placement. Carrier routing and mobility retain their decision authority. |
+| Capacity and load | Adjust capacity or drain workers for new admissions. Preserve active grants and voice resources. |
+| Energy efficiency | Use load forecasts to idle capacity after active grants end. |
+| Network advisories | Guide qualified new admissions and placement within approved policy. Carrier routing and radio mobility retain their authority. |
+| Model health | Send confidence and drift signals to Model Quality Engineering. Promote or roll back through the governed release process in Section 5.4.4. |
 
 #### 5.6.3 TMF ODA Integration
 
 | Domain | Integration Intent |
 |--------|--------------------|
-| TMF Product | Subscription offers, tiering, and entitlements |
+| TMF Product | Subscription offers and tiering. Durable service entitlement is read from the BSS Service Entitlement Store. |
 | TMF Customer | Customer profile, consent, and identity management |
 | TMF Service | Translation service activation and assurance |
 | TMF Resource | GPU, MEC, and network resource tracking |
@@ -1258,57 +1213,53 @@ The OSS layer is aligned to autonomous network operations.
 | Assurance Function | Description | Frequency |
 |--------------------|-------------|-----------|
 | Synthetic call testing | Instrumented handset probes for qualified path/direction cohorts. Run broader language qualification separately. | Every 15 minutes for endpoint cohorts per Section 5.4.3 |
-| Quality monitoring | MOS and proxy quality signals on all calls; sampled quality review on opt-in corpora | Real time plus weekly |
-| SLA monitoring | Track per-path endpoint p95, availability and original-voice fallback with independent alerts | Rolling endpoint windows and real-time fault signals |
+| Quality monitoring | Operational metadata signals and per-direction approved evaluation | Real-time signals and release-gated evaluation |
+| SLA monitoring | Track path/direction onset and sustained lag, eligible-demand translation availability, and original-voice restoration independently | Rolling windows and real-time fault signals |
 | Customer feedback | Optional in-call rating and post-call surveys | Per call |
-| Model quality tracking | Translation accuracy and drift analysis | Daily |
+| Model quality tracking | Investigate drift by language direction and qualify candidates through the release process | Daily trends and prior to promotion |
 | Compliance auditing | Privacy and regulatory audits | Monthly |
 
 #### 5.6.5 BSS/OSS Integration Flow
 
 ```mermaid
 sequenceDiagram
-    participant Sub as Subscriber
-    participant Portal as Self-Service Portal
-    participant OMS as Order Management
-    participant CRM as CRM
-    participant INV as Inventory
-    participant PROV as Provisioning
-    participant TS as Translation Service
-    participant OCS as Online Charging
-    participant FM as Fault Management
-    participant PM as Performance Management
-
-    Sub->>Portal: Subscribe to translation
-    Portal->>OMS: Create order
-    OMS->>CRM: Validate eligibility and consent
-    CRM-->>OMS: Eligible
-    OMS->>INV: Check capacity
-    INV-->>OMS: Capacity available
-    OMS->>PROV: Initiate provisioning
-    PROV->>TS: Enable subscriber
-    PROV->>OCS: Register charging
-    PROV-->>OMS: Provisioning complete
-    TS->>OCS: Send usage events
-    TS->>FM: Health checks
-    TS->>PM: Send metrics
+ participant P as Provisioning
+ participant E as BSS Entitlement Store
+ participant B as Charging
+ participant O as Billing Operations
+ O->>P: Inspect operation and receipt by stable key
+ O->>B: Query durable registration and invoice outcome
+ O->>E: Read entitlement revision and activation event
+ alt Active commit confirmed, billing event missing
+   O->>E: Request replay of original activation event
+   E-->>B: Deliver same event ID and effective time
+ else Failure confirmed with unused staged state
+   O->>P: Authorize linked compensation
+   P->>B: Cancel prepared registration with idempotent key
+   P->>E: Resolve staged entitlement with revision check
+ else Evidence remains unresolved
+   O->>P: Keep pending or restricted and escalate for review
+ end
 ```
 
 ---
 
 ## 6. Implementation Roadmap
 
+**Roadmap basis.** Milestone months are relative planning assumptions from an approved program start. The dated Gantt below records the illustrative historical planning baseline. It carries no progress or commitment status.
+
 ### 6.1 Timeline Overview
 
 ```mermaid
 gantt
- title Live Translation Implementation Timeline
+ title Illustrative Historical Planning Baseline
+ todayMarker off
  dateFormat YYYY-MM-DD
  axisFormat %Y-%m
  
  section Phase 1: MVP
- Requirements & Design :done, p1a, 2026-02-01, 2026-03-15
- Core Development :active, p1b, 2026-03-01, 2026-06-30
+ Requirements & Design :p1a, 2026-02-01, 2026-03-15
+ Core Development :p1b, 2026-03-01, 2026-06-30
  BSS/OSS Integration :p1c, 2026-05-01, 2026-07-31
  Beta Launch :p1d, 2026-08-01, 2026-10-31
  
@@ -1341,15 +1292,17 @@ gantt
 | **MEC Infrastructure** | Edge compute across candidate markets | 3 of 5 markets operational |
 | **Translation Engine** | Streaming ASR/MT/TTS | 10 language pairs functional |
 | **Activation Control** | Exact `*87*` token from the subscriber A ingress | Demonstrate VoLTE and VoNR on selected phones, including a feature phone. Check complete and partial tokens, timeout, retransmission, ordinary keypad delivery to an excluded IVR, and mismatched or replaced call/leg bindings. |
-| **Consent Gate** | B-leg pre-processing notice and policy decision | Demonstrate explicit acceptance, refusal, timeout, stale/wrong-leg digit, disclosure-only policy, missing policy and failed prompt. Inspect both LTS inputs for zero speech before authorization and on denied paths. |
+| **Consent and withdrawal** | Per-call policy and usable stop on either leg | Verify affirmative, refusal, timeout and disclosure-only paths. Verify B receives the stop instruction. Exercise complete and partial `*88*`, duplicates, wrong-leg commands, queued and late output, and a reactivation request after withdrawal. Confirm both original paths resume and the old speech grant remains fenced. |
 | **Parallel Media Paths** | Directional translation | Use distinct reference phrases. A hears only the selected rendition of B's content and B hears only the selected rendition of A's content. Check return media with wrong direction, epoch or destination is discarded. |
 | **Designated Bypass** | Routing classification at setup | Use carrier-approved test routes for 911/988 and other exclusions. Verify ordinary call setup and original voice end to end, with no LTS detection, prompt, gateway or speech tap. Exercise unknown classification too. |
-| **Failure Isolation** | Original voice survives loss of translation | Kill gateway, worker and one media direction, and interrupt grant refresh while both parties speak. Verify restoration within Section 4.5 limits, stale output rejection, original-voice continuity without a call release, and a fresh gate on reactivation. |
-| **Latency and Assurance** | Separate path and direction cohorts | With at least 100 probes per path and direction at agreed lab load, meet the two proposed endpoint p95 targets, verify configured monitoring and account for late, missing and wrong results. |
-| **Mobility** | Carrier handover with stable translation placement in MVP | In qualified mobility cases, show that handover completes with LTS unavailable. With LTS active, verify the healthy worker remains in use and lost reachability or changed participant binding restores original voice. |
+| **Failure isolation and admission control** | Anchor preserves original voice while OSS controls new admissions | Kill a gateway or direction and drain workers via OSS with active grants. Confirm only the anchor restores original voice within Section 4.5 and only a fresh TAS-authorized request can create another epoch after technical fallback. |
+| **Latency and sustained lag** | Qualify both endpoint onset and conversational completion by path and direction | Run at least 100 onset probes per path/direction at trial load plus complete dialogue scripts with overlap, interruptions and late meaning. Force backlog beyond the cap. Verify stale output is dropped, both original paths resume, and monitoring retains the failed samples. |
+| **Mobility** | Carrier handover with stable valid translation placement in MVP | Demonstrate supported handovers with LTS unavailable, and with a healthy active grant. Verify binding or path failure restores both original directions and no OSS command reroutes an active call. |
+| **Protected routing** | Full route eligibility and hop protection | Reject unknown provider, region, endpoint identity, hop profile and retention combinations, including cloud overflow. Verify zero media to denied routes. Revoke approval for a test route through the authorized carrier control path and verify the anchor closes both speech taps and restores original voice. |
+| **Model quality and release** | Reproducible per-direction evaluation and governed rollout | Pin the evaluator, corpus and candidate stack. Verify per-direction scores and approval, block promotion for a failed or uncovered direction, and exercise rollback for new admissions. Confirm a confidence event opens investigation only. |
 | **CALEA Architecture** | Proposed lawful intercept at IMS before translation | Legal and carrier teams validate applicability and handling |
-| **BSS Integration** | CRM, billing and order management | End-to-end subscriber flow working |
-| **OSS Integration** | Fault, performance and inventory | Monitoring and alerting operational |
+| **Entitlement and paid activation** | Durable entitlement and reconciled billing activation | Inject duplicate registration, stale revision, timeout with unknown outcome, confirmed registration with failed setup or commit, and committed activation with dropped billing delivery. Verify original voice while pending, one effective entitlement and one recurring charge after reconciliation, and idempotent usage start/stop. |
+| **OSS measurement** | Translation availability, base continuity and capacity reported separately | Validate denominators, technical fallback and unknown outcome accounting, duplicate handling, and simultaneous grants by path and language mix at the agreed trial load. |
 | **Beta Launch** | Limited public beta | 5,000 active users and <1% churn |
 
 ### 6.3 Phase 2: Scale (Months 9-18)
@@ -1370,7 +1323,7 @@ gantt
 | **Custom Models** | Train proprietary streaming AI models | 50% cost reduction vs. commercial APIs |
 | **3-Way Conferences** | Support up to 3 participants with 6 translation directions | Conference translation functional |
 | **Mobile App** | Alternative activation method | 30% of users prefer app |
-| **General Availability** | Full commercial launch | 100,000+ active users |
+| **General Availability** | Full commercial launch | Adoption objective of 100,000+ active users. Qualify simultaneous translated-call capacity separately. |
 
 ### 6.4 Phase 3: Enterprise (Months 19-30)
 
@@ -1406,7 +1359,7 @@ This blueprint intentionally omits detailed financial projections (CAPEX/OPEX/re
 **Primary Cost Levers:**
 - Language coverage gating (tiering, regional enablement)
 - Model selection and compression (distillation/quantization, streaming optimizations)
-- Routing strategy (prefer MEC where it materially improves latency; otherwise regional cloud)
+- Routing strategy uses currently approved MEC or regional cloud paths and applies each path's operating envelope
 - Failure-mode policy (pass-through behavior, retry thresholds, rate limiting)
 
 **What To Capture For Finance:**
@@ -1446,16 +1399,16 @@ graph TB
 
 | Risk ID | Risk | Impact | Probability | Mitigation |
 |---------|------|--------|-------------|------------|
-| **R-001** | Privacy breach (call content leaked) | Critical | Medium | Zero-retention architecture, encryption, audits, strict access controls |
-| **R-002** | A qualified path misses its translated-onset target | High | High | Measure by path and direction, tune streaming and queueing, and qualify fallback separately |
-| **R-003** | Translation accuracy <85% | High | Medium | Model tuning, quality monitoring, fallback |
+| **R-001** | Call content exposed on a processing path | Critical | Medium | Protect each hop, enforce default-deny route terms and verify trusted plaintext endpoints, provider region and retention. |
+| **R-002** | Onset or sustained lag misses a path objective | High | High | Measure endpoint cohorts, bound backlog and enforce timely original-voice recovery. |
+| **R-003** | An offered direction fails its translation quality objective | High | Medium | Use pinned per-direction COMET and human evaluation, investigate drift, and govern promotion and rollback. |
 | **R-004** | Cost exceeds approved budget | Medium | Medium | Phased deployment, hybrid edge/cloud, capacity planning, vendor negotiations |
-| **R-005** | MEC deployment delays | High | Medium | Multiple vendors, phased rollout, cloud backup |
+| **R-005** | MEC deployment delays | High | Medium | Phase deployment and qualify alternate routes under the provider, region and retention policy. |
 | **R-006** | Regulatory changes (GDPR, CALEA, two-party consent) | Medium | Medium | Legal monitoring, flexible architecture |
 | **R-007** | Low adoption (<10K users in Year 1) | Medium | Medium | Beta incentives, marketing, free tier |
 | **R-008** | **Competitor launch (T-Mobile, Verizon) - MATERIALIZED** | Medium | **Materialized** | Differentiate with quality, pricing, carrier-native advantage |
 | **R-009** | AI vendor lock-in | Low | Medium | Multi-vendor strategy, custom models |
-| **R-010** | Other-party processing before policy requirements are met | High | Medium | Gate both speech directions on the current policy outcome, test refusal and timeout, and obtain legal review |
+| **R-010** | Speech is processed before policy approval or after withdrawal | High | Medium | Verify both speech gates, usable stop controls, epoch fencing and authorized carrier policy. |
 
 ### 8.3 Technical Risks
 
@@ -1516,8 +1469,8 @@ graph TB
 
 | Category | Success Factors |
 |----------|----------------|
-| Performance | Per-path and per-direction handset onset p95 targets, qualified availability, translation quality and timely original-voice restoration |
-| Privacy and Trust | In-memory default path, versioned other-party policy, auditable consent outcome and separately approved lawful intercept |
+| Performance | Qualify onset, sustained lag, availability and simultaneous translated calls using their defined measures. Track original-voice continuity separately. |
+| Privacy and Trust | Approved providers, regions and plaintext endpoints, protected hops, auditable consent and withdrawal, and separately approved lawful intercept |
 | Network and Infrastructure | broad 4G/5G coverage, MEC where available, regional cloud path, QoS controls |
 | BSS/OSS Integration | seamless billing, self-service management, proactive monitoring and incident response |
 | Business Model | competitive pricing, clear value proposition, tiered offerings, subscription stability |
@@ -1527,9 +1480,11 @@ graph TB
 
 | Metric | Target | Timeline |
 |--------|--------|----------|
-| **Translated speech onset (p95)** | ≤750 ms on 5G + MEC and ≤1,250 ms on 4G + regional cloud, each direction using the Section 3.2 corpus | Month 6 lab objective |
-| **Availability** | 99.99% | Month 12 |
-| **Translation Quality** | >=0.82 COMET + >=4.2/5 human adequacy (opt-in benchmark) | Month 9 |
+| **Translated speech onset (p95)** | Service objectives of <500 ms on 5G + MEC and <1,000 ms on 4G + regional cloud. Proposed lab targets are ≤750 ms and ≤1,250 ms respectively. | Month 6 lab characterization with separate service-objective reporting |
+| **Translation availability** | 99.99% monthly over eligible demand, counting technical fallback as a miss | Month 12 rollout objective |
+| **Simultaneous translated calls** | 100,000+ peak calls at documented access-path and language-pair mix | Scale objective, distinct from active users |
+| **Sustained conversational lag** | Proposed p95 ≤3.5 s by path and direction, with separate backlog control | Lab target |
+| **Translation Quality** | ≥0.82 COMET and ≥4.2/5 human adequacy per offered direction on a pinned approved benchmark | Month 9 rollout objective |
 | **Beta Users** | >5,000 | Month 8 |
 | **Active Users (Year 1)** | >10,000 | Month 12 |
 | **Active Users (Year 2)** | >100,000 | Month 24 |
@@ -1553,15 +1508,15 @@ The proposed service adds streaming voice translation to qualified carrier calls
 **Key Takeaways:**
 
 - **Network-native advantage**: Carrier-hosted AI provides differentiation and customer stickiness
-- **Privacy-first design**: Zero-retention model with CALEA-compliant intercept is critical for trust and compliance
-- **Edge computing is performance-critical, not universal**: MEC should be preferred where available, with regional cloud paths for broad 4G/5G coverage
-- **Streaming inference**: Qualify handset-to-handset onset separately on 5G + MEC and 4G + regional cloud. Use stage timings to locate delays.
+- **Protected processing**: Carrier-approved hops connect trusted plaintext endpoints and enforce provider, region and retention terms.
+- **Placement**: Qualify MEC and regional cloud paths independently. Route to cloud only when the complete path has current approval.
+- **Streaming inference**: Measure first intelligible output and conversational completion separately. Bound backlog at the anchor.
 - **Directional delivery**: A's speech is translated for B and B's speech is translated for A.
-- **Pre-processing policy**: Use the bound carrier keypad request and satisfy the other-party policy at the gate before sending speech to LTS.
+- **Participant controls**: Apply pre-processing policy and provide either participant a leg-bound stop. Restore original voice and discard queued translation on withdrawal.
 - **Designated bypass**: Classify 911/988 and other excluded calls at setup so original voice follows normal carrier routing.
-- **Voice continuity**: The carrier anchor restores both original directions after a worker, gateway or control failure. Radio handover and worker relocation follow separate authority.
-- **BSS/OSS integration is critical**: End-to-end service management requires tight integration
-- **Cost optimization is achievable**: Custom models reduce per-minute costs by 70%
+- **Voice continuity**: The anchor handles active fallback, OSS manages admissions, and TAS authorizes fresh translation. Technical fallback counts against translation availability.
+- **Entitlement and billing**: TAS reads the durable entitlement. Paid activation follows confirmed registration and a committed effective time. Billing Operations reconciles unknown or partial outcomes.
+- **Model changes**: Use approved per-language-direction evaluation and a governed release and rollback path.
 - **Edge footprint is significant**: MEC rollout requires disciplined capacity planning and phased deployment
 - **Subscription model preferred**: Predictable revenue aligns with consumer expectations
 
@@ -1573,7 +1528,7 @@ The proposed service adds streaming voice translation to qualified carrier calls
 4. Begin MEC site selection and deployment planning
 5. Initiate BSS/OSS integration requirements gathering
 6. Design CALEA intercept architecture with legal counsel
-7. Qualify carrier keypad and dialog handling, pre-processing policy, initial route exclusions, original-voice recovery, path latency and mobility using the MVP trials in Section 6.2.
+7. Qualify the call, media, security, BSS and model-release boundaries with the carrier-lab trials in Section 6.2.
 
 ---
 
@@ -1641,8 +1596,11 @@ The proposed service adds streaming voice translation to qualified carrier calls
 | 5GS SBA architecture, AMF / SMF / UPF, NWDAF / ADRF / DCCF concepts | Verified at architecture-note level | `specs/architecture/ts_23_501.md`; perform clause-level validation before implementation |
 | PDU Set use for grouped media handling | Verified as a Rel-18 concept; translation-specific packet marking is an implementation assumption | `specs/architecture/ts_23_501.md` and `specs/architecture/ts_23_502.md`; validate exact packet/QoS behavior against official spec package |
 | RAN mobility and translation placement | Separate authority proposed. The lab keeps reachable workers. Active relocation remains a later option. | Validate carrier anchor continuity, approved exposure, reachability and worker readiness. Apply the applicable network specifications for network procedure design. |
-| IMS activation and consent | Proposed carrier-lab RTP telephone-event binding with carrier SBC, TAS and leg-specific IVR | Qualify handset, SBC and IMS configuration. Carrier policy and legal owners approve eligibility, notice, consent and retention rules. |
+| IMS activation, consent and withdrawal | Proposed carrier-lab leg binding and stop control with SBC, TAS and IVR | Qualify handset and keypad behavior, policy notice, consent and response windows, withdrawal latch and epoch fencing. |
 | Security / SEPP roaming behavior | Needs validation | `specs/security/ts_33_501.md`; validate exact roaming trust boundary and metadata handling |
+| Protected inference routes | Proposed trusted plaintext endpoints and protected, approved hops | Carrier security and privacy owners qualify provider, region, transport, retention and fallback rules. |
+| Entitlement and paid activation | Proposed durable authority and idempotent charging workflow | Carrier BSS and Billing Operations validate the registration receipt, activation point, invoice and reconciliation semantics. |
+| Translation SLI and model release | Proposed measurement and approval rules | Carrier operations agree the offered cohort, activation deadline and load profile. Model Quality Engineering pins evaluator and corpus and validates per-direction release thresholds. |
 | Lawful intercept anchoring | Assumption | Requires legal, security, and lawful-intercept architecture review |
 | Charging hierarchy: TS 32.240 / 32.290 / 32.291 | Verified at source-title level; bridge interpretation needs clause-level validation | `specs/charging_and_management/ts_32_240.md`, `specs/charging_and_management/ts_32_290.md`, `specs/charging_and_management/ts_32_291.md` |
 | TMF API mapping used in BSS/OSS traceability | Verified at API identity level from official TM Forum API pages; local mapping covers `TMF635`, `TMF622`, and `TMF641` directly, while `TMF677`, `TMF678`, `TMF632`, `TMF644`, `TMF651`, `TMF656`, `TMF621`, and `TMF683` are supported by official TM Forum API pages | `references/3gpp_to_tmf_mapping.csv`; official TM Forum API pages for `TMF635`, `TMF677`, `TMF678`, `TMF622`, `TMF641`, `TMF632`, `TMF644`, `TMF651`, `TMF656`, `TMF621`, `TMF683` |
@@ -1664,3 +1622,4 @@ The proposed service adds streaming voice translation to qualified carrier calls
 | 3.1-Enhanced | 2026-04-12 | OpenArchitect | 5G-Advanced technical add-on with PDU Sets, NWDAF, and TMF ODA alignment |
 | 4.0 Final | 2026-04-12 | OpenArchitect | Merged full V3 baseline and enhancement into one master blueprint; preserved V3 detail and added Sections 4.6, 5.6, and Appendix C |
 | 4.0 review amendment (proposed) | 2026-11-29 | OpenArchitect | Carrier-lab keypad binding, pre-processing consent, original-voice recovery, path latency and mobility authority |
+| 4.0 review amendment round 2 (proposed) | 2026-11-29 | OpenArchitect | Admission authority, processing trust, withdrawal, sustained lag, entitlement, service measures, model governance and roadmap status |
