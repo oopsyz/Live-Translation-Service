@@ -6,7 +6,7 @@
 
 **Lineage:** This master blueprint merges the v3.1 baseline document with the v3.1-Enhanced technical add-on. The full v3.1 baseline is preserved, including business, functional, regulatory, roadmap, risk, architecture, and BSS/OSS analysis. The enhanced document is folded into Sections 4 and 5 as additive 5G-Advanced and TMF ODA content.
 
-**Validation posture:** This document preserves the V4 validation snapshot, but this workspace currently contains only the V3 and V4 blueprint files. Any referenced local spec-note paths should be treated as source-context pointers, not present attachments, unless those files are restored. Items marked as assumptions or requiring clause-level confirmation must be validated against the official 3GPP/TMF source before being treated as normative implementation requirements.
+**Validation posture:** This v4 review amendment proposes carrier-lab behavior against the reviewed baseline `4e2bcac`. The validation snapshot in Appendix C distinguishes design assumptions from implementation evidence. Validate the selected carrier configuration, policy, and applicable 3GPP/TMF clauses before using these as implementation or rollout commitments.
 
 ---
 
@@ -46,13 +46,9 @@
 
 ## 1. Executive Summary
 
-T-Mobile has announced **Live Translation**, a network-native real-time voice translation service that requires no app installation and works via an in-call keypad code (`*87*`). This document provides a comprehensive blueprint for another telco to replicate this service, including deep-dive requirements analysis, high-level technical architecture, and BSS/OSS integration considerations.
+The proposed carrier-native service adds bidirectional voice translation to an established 4G LTE or 5G call on qualified handsets, including feature phones. In the carrier lab, the subscriber requests translation with a reserved in-call keypad sequence. Carrier policy governs disclosure and any required other-party consent before speech is sent for inference. The carrier keeps the original voice path available and excludes designated calls at setup.
 
-**Key Differentiators:**
-- Carrier-hosted AI on 4G LTE/5G voice network with edge acceleration
-- No app required (works with feature phones)
-- 50+ language support with real-time bidirectional translation
-- Zero-call-retention privacy model with lawful intercept compliance
+Multi-access Edge Computing (MEC) and regional cloud are separate translation paths with distinct, proposed latency targets. Radio handover follows the carrier network procedures. The translation service can keep using a reachable worker after handover and evaluates application relocation separately. The design retains default in-memory processing and a separately governed lawful-intercept path.
 
 ---
 
@@ -64,8 +60,8 @@ T-Mobile has announced **Live Translation**, a network-native real-time voice tr
 |---------|-------------|
 | **Real-time Translation** | Bidirectional voice-to-voice translation during active calls |
 | **Language Support** | 50+ languages with automatic detection |
-| **Activation Method** | In-call keypad code (`*87*`) using MMI/USSD/IMS supplementary-service control by network implementation |
-| **Device Compatibility** | Any compatible phone on 4G LTE/5G voice service, including feature phones and smartphones |
+| **Activation Method** | Reserved in-call `*87*` RTP telephone-event sequence on qualified carrier-lab subscriber legs |
+| **Device Compatibility** | Qualified VoLTE and VoNR handsets, including selected feature phones |
 | **Privacy Model** | No call recordings or transcripts stored post-call (with CALEA-compliant intercept) |
 | **Network Coverage** | Domestic 4G LTE/5G with MEC where available; regional cloud processing for coverage/overflow; eligible roaming markets by policy |
 
@@ -89,7 +85,7 @@ pie title Target Market Segments
 |----|------------|
 | FR-001 | Real-time bidirectional voice-to-voice translation during active calls |
 | FR-002 | Support 50+ languages with auto-detection (with manual override) |
-| FR-003 | In-call activation/deactivation via keypad control (e.g., `*87*`) |
+| FR-003 | Reserve `*87*` on eligible subscriber ingress for in-call activation or deactivation. Preserve ordinary keypad behavior on all other calls and for non-matching events. |
 | FR-004 | No-app operation and feature phone compatibility |
 | FR-005 | Work for subscriber to non-subscriber calls |
 | FR-006 | Provide translation confidence and quality signals (metadata) |
@@ -97,16 +93,16 @@ pie title Target Market Segments
 | FR-008 | Language preference overrides (per subscriber, per call) |
 | FR-009 | Usage analytics dashboard (aggregated, no content retention by default) |
 | FR-010 | Enterprise branding and customization (post-MVP) |
-| FR-011 | Non-subscriber notification (IVR prompt) |
-| FR-012 | Emergency and crisis call bypass (911/988) |
-| FR-013 | Graceful degradation to pass-through on failures |
+| FR-011 | Apply the carrier's other-party disclosure and consent policy before translation receives call speech |
+| FR-012 | Route emergency, crisis and other designated exclusions without the translation service from call setup |
+| FR-013 | Restore original voice in both directions from the carrier anchor when translation fails |
 
 #### FR-001: Real-Time Bidirectional Voice-to-Voice Translation
 
 | Attribute | Specification |
 |-----------|---------------|
 | **Description** | Translate both directions of a conversation in real-time during an active call |
-| **Latency Budget** | <500ms end-to-end for conversational flow |
+| **Latency Budget** | Apply the handset-to-handset onset targets and measurement cohorts in Section 3.2 |
 | **Supported Audio** | 8kHz to 48kHz (narrowband to fullband) |
 | **Speaker Count** | 2-way calls in MVP; 3-way conference in Phase 2+ |
 
@@ -115,32 +111,30 @@ pie title Target Market Segments
 | Requirement | Rationale |
 |-------------|-----------|
 | No app installation required | Feature phones lack app store access |
-| In-call keypad activation (`*87*`) | Works across device tiers without app dependency |
-| No smartphone OS dependency | Works with basic phones, flip phones |
+| In-call keypad activation (`*87*`) | Carrier SBC detection on qualified lab dialogs with negotiated RTP telephone events |
+| No smartphone OS dependency | Qualify handset and network support for telephone events and consent prompts |
 | No data requirement beyond voice call | Uses voice channel |
 
-#### FR-011: Non-Subscriber Notification
+#### FR-011: Other-Party Disclosure and Consent
 
-| Requirement | Description |
-|-------------|-------------|
-| **IVR Announcement** | Non-subscribers hear automated prompt: "Call translation is active" |
-| **Consent Awareness** | Notification indicates speech is being processed by AI |
-| **Regulatory Compliance** | Addresses two-party consent jurisdictions |
+| Policy outcome | Behavior before translation |
+|----------------|-----------------------------|
+| **Explicit consent required** | The carrier IVR discloses AI speech processing to the other party and asks for an affirmative response on that party's leg. Only a valid affirmative response opens the consent gate. |
+| **Disclosure sufficient** | The IVR completes the pre-processing notice under a positively selected, versioned policy. This records disclosure completion as its own outcome. |
+| **Denied, refused, timed out or unresolved** | Translation stays off. Keep original voice in both directions after the prompt, if any. Apply this outcome for missing policy, failed prompt delivery or invalid binding. |
 
-#### FR-012: Emergency Call Bypass
+Subscriber entitlement and opt-in are separate prerequisites. The gate applies to the other party regardless of subscription status. Section 4.2 binds the decision to the current participants and call.
 
-| Requirement | Description |
-|-------------|-------------|
-| **Auto-disable on 911/988** | Translation automatically deactivated for emergency and crisis calls |
-| **Emergency Audio Priority** | Original caller voice transmitted without modification |
-| **Quick Reactivation** | User can re-enable after emergency call if needed |
+#### FR-012: Designated Call Bypass
+
+Classify emergency and crisis calls (including 911 and 988 where applicable) and other operator-designated exclusions in normal IMS call routing. Use trusted routing and service classification. Excluded or unclassifiable calls receive normal original-voice handling with no LTS code detection, prompts, gateway route, or translation media. A new eligible call starts with translation off.
 
 #### FR-013: Graceful Degradation
 
 | Requirement | Description |
 |-------------|-------------|
-| **Pass-through on failure** | Call continues without translation if AI pipeline fails |
-| **Automatic failover** | Switch to alternate MEC site or cloud if primary unavailable |
+| **Original-voice restoration** | The carrier media anchor restores both legs without depending on the translation gateway or workers |
+| **Qualified alternate path** | A regional path can be chosen at activation. After an active failure the MVP restores original voice and requires a fresh activation request. |
 | **User notification** | Audio or visual notification when translation unavailable |
 
 ### 3.2 Non-Functional Requirements
@@ -149,7 +143,7 @@ pie title Target Market Segments
 graph TB
  subgraph NFR["Non-Functional Requirements"]
  subgraph Performance
- NFR1[Latency <500ms]
+ NFR1[Proposed handset onset p95 by path]
  NFR2[Availability 99.99%]
  NFR3[Scalability 100K+ concurrent]
  NFR4[Quality benchmark met]
@@ -159,16 +153,16 @@ graph TB
  NFR6[GDPR/CCPA compliance]
  NFR7[CALEA compliance]
  NFR8[End-to-end encryption]
- NFR9[Two-party consent]
+ NFR9[Other-party disclosure and consent gate]
  end
  subgraph Quality
  NFR10[Audio MOS >4.0]
- NFR11[Network impact <100ms]
+ NFR11[Measured access and playout contribution]
  NFR12[Codec support AMR-WB/EVS]
  end
  subgraph Resilience
  NFR13[Graceful degradation]
- NFR14[Emergency bypass]
+ NFR14[Designated bypass at call setup]
  NFR15[4G fallback support]
  end
  end
@@ -176,14 +170,31 @@ graph TB
 
 #### Performance Requirements
 
-| Metric | Target | Measurement |
-|--------|--------|-------------|
-| **End-to-end latency** | <500ms (5G+MEC), <1000ms (4G+cloud) | Time from speech input to translated audio output |
-| **Availability** | 99.99% | Monthly uptime SLA |
-| **Scalability** | 100,000+ concurrent calls | Peak hour capacity |
-| **Translation quality** | >=0.82 COMET + >=4.2/5 human adequacy on opt-in sampled corpus | Defined language-pair benchmark set |
-| **Audio MOS** | >4.0 (EVS/AMR-WB), >3.5 (AMR-NB narrowband) | Mean Opinion Score by codec |
-| **Initiation time** | <3 seconds | Time from `*87*` input to translation active |
+The original service objectives are p95 <500 ms on 5G + MEC and <1,000 ms on 4G + regional cloud. The proposed 750 ms and 1,250 ms lab budgets below allow the team to characterize handset-to-handset performance. Report results against both sets of thresholds. The product owner decides whether to revise a service objective after reviewing the measurements.
+
+| Metric | Proposed target | Measurement |
+|--------|-----------------|-------------|
+| **Translated speech onset** | p95 ≤750 ms on 5G + MEC and ≤1,250 ms on 4G + regional cloud | Measure each direction separately from speech onset at the sending handset to the start of the first intelligible translated unit at the receiving handset. Use the fixed short-phrase corpus below. |
+| **Activation control** | p95 ≤3 s from accepted code to disclosure or consent prompt start. Separately, p95 ≤3 s from successful policy gate to translated media selection. | Time-stamp both spans independently. Record time waiting for a person to respond and policy outcomes separately. |
+| **Availability** | 99.99% | Monthly uptime objective, subject to service qualification |
+| **Scalability** | 100,000+ concurrent calls | Peak hour capacity objective |
+| **Translation quality** | ≥0.82 COMET and ≥4.2/5 human adequacy on opt-in samples | Defined language-pair benchmark |
+| **Audio MOS** | >4.0 (EVS/AMR-WB), >3.5 (AMR-NB) | Mean Opinion Score by codec |
+
+Use synchronized or common-clock acoustic capture at the two instrumented handsets. Inject a known speech sample at the talker's microphone and capture the remote earpiece or speaker output, including capture, codec, access, transport, and playout. Annotate the start of the first translated unit that conveys the expected meaning. Comfort noise, prompts and filler do not qualify. Use an agreed corpus of short, controlled conversational phrases with an early translatable unit, at qualified language pairs, codecs and concurrency. Report source unit end to translated onset and phrase start to translated completion as additional measures. Longer turns, silence, language detection, cold starts and relocation get separate labeled trials.
+
+The following are illustrative critical-path allocations in milliseconds for warmed streaming with preselected languages. Use the residual for variability and headroom. Treat these as design allocations across the measured critical path, allowing streaming overlap. The handset-to-handset target is evaluated from observed end-to-end samples.
+
+| Contribution | 5G + MEC | 4G + regional cloud |
+|--------------|----------|---------------------|
+| Both handset, access and transport legs, including media anchor, codecs and playout | 85 | 170 |
+| Speech context and streaming ASR to usable partial | 350 | 500 |
+| Incremental MT to first usable unit | 75 | 145 |
+| Streaming TTS to first intelligible audio | 115 | 205 |
+| Queueing, jitter variation and headroom | 125 | 230 |
+| **Total path envelope** | **750** | **1,250** |
+
+Use the path and direction tagged at source onset for each steady-state probe with translation expected. A wrong, missing or late rendition is an on-time target miss. Compute nearest-rank p95 over all expected renditions, treating missing and wrong output as unbounded latency. Record target misses, no-result counts and sample counts together. Use separate cohorts for additional access/placement combinations and for configured or fault-driven fallback. Qualify their targets before offering them. Section 5.4.3 defines operational collection and alerting.
 
 #### Privacy Requirements
 
@@ -191,11 +202,11 @@ graph TB
 |-------------|----------------|
 | **Zero retention (default path)** | Audio buffered only in memory and discarded after inference; no persistent content storage |
 | **No transcript storage (default path)** | Text translations discarded immediately after synthesis; persistent storage allowed only for lawful intercept orders or explicit QA opt-in corpora |
-| **Explicit consent** | One-time opt-in required per subscriber |
-| **Non-subscriber notification** | IVR prompt to other party when translation activates |
+| **Subscriber opt-in** | Verify subscriber opt-in and entitlement on each activation request |
+| **Other-party policy** | Open the translation speech gate only after the required notice or affirmative response for the current other-party leg |
 | **Audit trail** | Logs contain only metadata (no content) |
 | **Data sovereignty** | Regional processing (EU, US, APAC) |
-| **Two-party compliance** | Notification and consent handling per jurisdiction |
+| **Consent evidence** | Record the applicable policy version and outcome as metadata without speech or transcripts |
 
 ### 3.3 Technical Requirements
 
@@ -208,7 +219,7 @@ graph TB
  R2[Edge Computing MEC]
  R3[Network Slicing]
  R4[IMS Integration]
- R5[Activation Control MMI USSD IMS SS]
+ R5[Carrier SBC telephone events and TAS control]
  R6[Regional Cloud Processing]
  R7[Roaming Coverage Policy]
  end
@@ -216,13 +227,13 @@ graph TB
 
 | Requirement | Specification |
 |-------------|---------------|
-| **4G LTE/5G Voice Baseline** | Service must function on VoLTE/VoNR; 5G improves latency but is not mandatory |
+| **4G LTE/5G Voice Baseline** | Qualify the proposed service on selected VoLTE and VoNR handset and carrier paths. Group measurements by actual access and worker placement. |
 | **Edge Computing (MEC)** | Translation engines deployed at network edge for latency |
 | **Network Slicing** | Dedicated slice for translation QoS guarantees |
-| **IMS Integration** | Call control, session anchoring, media routing |
-| **Activation Control** | Handle in-call activation/deactivation via `*87*`; implementation may use MMI, USSD, or IMS supplementary service control |
-| **Regional Cloud Processing** | Cloud-based processing for markets without MEC and for overflow; degraded latency target <1000ms |
-| **4G Activation Policy** | Service remains available on 4G LTE with disclosure: "Higher latency may occur outside edge coverage" |
+| **IMS Integration** | Carrier call setup classification, SBC original-media anchoring, TAS control, and leg-specific IVR |
+| **Activation Control** | Implement bound A-leg RTP telephone event recognition at the SBC and per-call activation at the TAS |
+| **Regional Cloud Processing** | Qualify the regional path separately for eligible coverage and overflow, with the onset target in Section 3.2 |
+| **4G Activation Policy** | Use a qualified 4G path under current carrier policy. Disclose the higher latency when selecting the regional path if required. |
 | **Roaming Support** | Enable service in eligible roaming markets where policy, routing, and compliance requirements are met |
 
 #### AI/ML Infrastructure Requirements
@@ -290,7 +301,7 @@ graph TD
 | Regulation | Compliance Requirement |
 |------------|----------------------|
 | **CALEA (US)** | Support lawful intercept with call content and translation metadata. **Working architecture assumption (pending legal counsel):** place intercept at IMS media path before translation to guarantee original audio capture; treat translated output handling as a jurisdiction-specific legal decision and maintain capability to provide translated artifacts when required by lawful order. |
-| **Two-Party Consent (US)** | IVR notification to non-subscribers indicating translation is active; call modification disclosed. Jurisdictions requiring explicit consent require non-subscriber acknowledgment before translation activates. |
+| **Other-Party Consent (US)** | Carrier legal and policy owners determine where notice or affirmative consent is required. Enforce the approved policy at the per-call gate before LTS receives speech. |
 | **CPNI (US)** | Protect customer network information |
 | **GDPR (EU)** | Explicit consent, right to opt-out, data minimization |
 | **ePrivacy (EU)** | Confidentiality of communications |
@@ -301,372 +312,215 @@ graph TD
 
 | Scenario | Detection Error Recovery | User Control |
 |-----------|----------------------|--------------|
-| **Initial detection fails** | Auto-retry after 3 seconds of speech; fallback to user preference if 3 consecutive failures | DTMF code (*87 + language) to manually set target language |
-| **Mid-call correction** | Confidence <70% for 5+ utterances triggers re-detection prompt | Voice command "change language" to cycle options |
-| **Preference override** | User-set language source/target always auto-selected | CRM-stored preferences applied per-call |
+| **Initial detection fails** | After authorization, retry within the active route's deadlines or use configured language preferences. Restore original voice if a qualified translation cannot be selected. | Use configured language preferences in the lab. |
+| **Mid-call correction** | Re-detect only while the current speech grant is valid. Restore original voice if the path misses its admitted-work deadline. | Use configured preferences for MVP. Evaluate interactive overrides after the lab. |
+| **Preference override** | Use configured preferences when available for the current call. | CRM-stored preferences may be consulted after eligibility is checked. |
 
 **Detection Accuracy Context:**
 - **Greeting accuracy**: 40-60% for short utterances ("hello", "yes", "hola")
 - **5-second context accuracy**: 85%+ with sufficient speech content
-- **Recovery strategy**: Default to user preferences after failed attempts to avoid poor first impression |
+- **Recovery strategy**: Apply configured preferences after a failed attempt when permitted and use original voice if translation cannot proceed under the current grant.
 
 ---
 
 ## 4. System Architecture and 5G-Advanced Technical Core
 
-This section preserves the V3 baseline implementation architecture and adds the V4 5G-Advanced technical core as Section 4.6.
+This section defines the proposed carrier-lab software boundaries and runtime behavior. Section 4.6 identifies optional 5G-Advanced integration.
+
+<!-- architecture-diagram-metadata: {"layer":"software","concerns":["runtime_coordination","recovery"]} -->
 
 ### 4.1 Overall System Architecture
 
+<!-- architecture-diagram: {"role":"component_dependency","covers":["responsibility_homes","dependency_direction"]} -->
 ```mermaid
-graph TB
- subgraph Subscriber["Subscriber Layer"]
- FP[Feature Phone]
- SP[Smartphone]
- VC[VoIP Client]
- end
- 
- subgraph RAN["Radio Access Network"]
- gNB[5G gNodeB]
- eNB[4G eNodeB]
- end
- 
- subgraph Core["Mobile Core Network"]
- AMF[AMF - Access Management]
- SMF[SMF - Session Management]
- UPF[UPF - User Plane]
- IMS[IMS - IP Multimedia Subsystem]
- SBC[Session Border Controller]
- ACT[Activation Control MMI USSD IMS SS]
- TG[Translation Gateway]
- end
- 
- subgraph Edge["Edge Computing MEC"]
- subgraph Audio_Layer["Audio Processing"]
- EC[Echo Cancellation]
- NS[Noise Suppression]
- CB[Codec Bridge AMR-WB/EVS]
- MX[Audio Mixer]
- PT[Pass-Through Switch]
- end
- subgraph AI_Engine["Translation Engine"]
- ASR_A[ASR - A Leg]
- ASR_B[ASR - B Leg]
- LID[Language ID]
- MT_AtoB[MT - A to B]
- MT_BtoA[MT - B to A]
- TTS_AtoB[TTS - A to B]
- TTS_BtoA[TTS - B to A]
- DM[Dialogue Manager]
- end
- end
- 
- subgraph Cloud["Cloud Backend - 4G Fallback & Overflow"]
- subgraph AI_Infra["AI Infrastructure"]
- MR[Model Registry]
- MC[Model Cache]
- MS[Model Serving]
- MT_Training[Model Training]
- end
- subgraph Mgmt_Plane["Management Plane"]
- CF[Config Management]
- MON[Monitoring & Alerting]
- AN[Analytics Engine]
- SEC[Security & Audit]
- end
- end
- 
- subgraph BSS["Business Support Systems"]
- BILL[Billing System]
- CRM[CRM/Subscriber Mgmt]
- ORD[Order Management]
- end
- 
- subgraph OSS["Operational Support Systems"]
- INV[Inventory Management]
- FAULT[Fault Management]
- PERF[Performance Mgmt]
- CONF[Configuration Mgmt]
- SA[Service Assurance]
- end
- 
- FP --> gNB
- SP --> gNB
- VC --> eNB
- gNB --> AMF
- eNB --> AMF
- AMF --> SMF
- SMF --> UPF
- AMF --> IMS
- IMS --> SBC
- SBC --> UPF
- FP --> ACT
- SP --> ACT
- ACT --> TG
- IMS --> TG
- UPF --> Edge
- UPF --> Cloud
- TG --> Edge
- TG --> Cloud
- Edge --> Cloud
- TG --> BSS
- BSS --> OSS
- Cloud --> OSS
- OSS --> BSS
+flowchart TB
+ A["A: subscriber handset"]
+ B["B: other-party handset"]
+ Route["Carrier IMS routing<br/>Call classification"]
+ TAS["IMS telephony application server<br/>Entitlement and per-call state"]
+ Policy["Versioned carrier policy<br/>Eligibility, disclosure and consent"]
+ SBC["Carrier SBC media anchor<br/>Original bridge, keypad and selectors"]
+ IVR["Carrier IVR / media resource<br/>Leg-specific prompts"]
+ GW["LTS gateway<br/>Translation worker routing"]
+ Worker["MEC or regional cloud<br/>Streaming ASR, MT and TTS"]
+ BSS["CRM / BSS<br/>Subscriber entitlement and opt-in"]
+ OSS["OSS<br/>Operational events and service assurance"]
+ A -->|Call signaling| Route
+ Route -->|Eligible call binding| TAS
+ TAS -->|Submit selectors and consent gate| SBC
+ TAS -->|Policy lookup| Policy
+ TAS -->|Subscriber lookup| BSS
+ TAS -->|Play prompt to bound leg| IVR
+ IVR -->|Prompt media| SBC
+ A <-->|A-leg media| SBC
+ SBC <-->|B-leg media| B
+ SBC <-->|Authorized translation side path| GW
+ GW <-->|Directional streams| Worker
+ SBC -->|Anchor and fallback events| OSS
+ GW -->|Translation telemetry| OSS
 ```
+
+Carrier IMS is the base-call authority. Its routing function classifies the call and establishes the base path independently of LTS. Eligible lab calls use the carrier session border controller (SBC) as a media anchor from setup. TAS means IMS Telephony Application Server. The TAS runs the LTS call-state adapter and uses the carrier media resource function (MRF) or equivalent IVR for leg-specific prompts. The anchor owns the actual original-media bridge, DTMF detection, ingress gate and egress selection. Locate the gateway and inference workers in a separate failure and resource domain from the base voice plane. Designated exclusions use the carrier's normal voice route without entering the LTS control path.
+
+#### Structural Integrity
+
+Proposed responsibility changes against `4e2bcac`. The named entry points are lab wiring and acceptance surfaces.
+
+| Responsibility and authority | Proposed home and entry point | Change from reviewed baseline |
+|------------------------------|------------------------------|-------------------------------|
+| Classify and anchor the call | Carrier IMS call-routing classification at initial setup. SBC establishes the eligible A/B base media association. | Removes emergency handling and base call setup from LTS activation. |
+| Resolve per-call intent and consent | TAS LTS adapter consumes anchor keypad events, reads subscriber and policy decisions, and accepts only the current IVR challenge response. | Separates entitlement and call consent from translation orchestration. Keep policy rules independently versioned. |
+| Preserve original voice and authorize media | Carrier SBC applies the TAS grant, selects egress and expires grants locally. | Moves original-media selection and recovery from behind the gateway to the surviving base media plane. Keep media resources independent of AI capacity. |
+| Route and process translation media | Gateway uses the granted epoch and direction to open two worker streams. Worker owns transient inference state. | Limits the gateway to translation dispatch and result transport. Policy changes stay in the TAS. Model changes stay in the workers. |
+| Decide translation placement | LTS placement controller consumes health, reachability, policy and optional network analytics. | Separates worker selection and preparation from RAN mobility control. |
+
+The call-control dependency runs from TAS to carrier media/IVR ports. The media dependency runs from the anchor to the optional gateway port and from the gateway to workers. Exercise those boundaries by removing the gateway and both worker paths, changing consent policy, and rejecting stale results without changing base-call routing. Apply the bulkhead and circuit-breaker patterns to isolate translation resources and stop dispatch to unhealthy workers. The anchor's local grant expiry provides recovery during a control-plane partition.
 
 ### 4.2 Call Flow: Translation Activation
 
+**Carrier-lab mechanism.** Use negotiated RTP telephone events for DTMF on the established subscriber A leg. The carrier SBC detects the exact reserved sequence `*87*` on that ingress and reports one activation/deactivation event to the TAS. Validate SDP negotiation, event carriage and interworking with the selected VoLTE/VoNR handsets. Limit code interception to allowlisted, two-party lab calls with both legs qualified for required keypad behavior. Calls to known IVRs, service numbers and excluded destinations and calls without a qualified telephone-event path keep ordinary keypad behavior.
+
+On an eligible A leg, buffer only a possible match, with a proposed 500 ms interdigit gap and a 2 s total cap. Forward unmatched or expired events in their original order with valid timing and de-duplicate retransmitted event packets. Consume the full reserved token only on a complete match. B-leg events pass normally outside a pending consent prompt. During that prompt, `1` and `2` are reserved for the prompted leg after prompt completion and other digits are forwarded. Hold, transfer, replacement of either participant or loss of the authorized media association closes the gate. The exact token is reserved on eligible lab calls, so interactive destinations that rely on it are outside the interception allowlist.
+
+**Binding and policy.** The TAS maps the event from its trusted anchor to the connected IMS call handle, both SIP dialog identifiers and live media leg associations. Its state uses a monotonic translation epoch and a unique consent challenge ID. Ignore duplicate or stale command, grant and response events. Check current eligibility, subscriber opt-in and an approved policy version. The policy resolves explicit consent, disclosure sufficient, or deny. For explicit consent, play the notice to B and request `1` to agree or `2` to decline, using a proposed 10 s response deadline after prompt completion. The TAS accepts responses only from the bound B leg, for the current challenge and within its response window. Prompt failure, refusal, timeout, unknown policy or a stale response leaves both directions on original voice. No speech capture or inference for LTS takes place before that gate opens. Record only decision metadata, including outcome, policy version, timestamp and scoped call/leg correlation. Prior consent does not carry across replacement of a participant or into a different call.
+
+<!-- architecture-diagram: {"role":"sequence","covers":["runtime_coordination"]} -->
 ```mermaid
 sequenceDiagram
- participant User as Subscriber
- participant Device as Feature Phone
- participant Control as Activation Control
- participant Auth as Auth Service
- participant TG as Translation Gateway
- participant IMS as IMS Core
- participant ASR_A as ASR - A Leg
- participant ASR_B as ASR - B Leg
- participant MT as MT Engine
- participant TTS as TTS Engine
- participant Mixer as Audio Mixer
- participant IVR as IVR System
- 
- User->>Device: Enters *87* during call
- Device->>Control: Activation signal (*87*)
- Control->>Auth: Validate subscriber & consent
- Auth-->>Control: Validated
- Control->>TG: Initiate translation session
- TG->>IMS: Anchor call, route media
- IMS->>TG: Establish media paths (A/B legs)
- TG->>IVR: Play announcement to B party
- IVR-->>B_Party: "Call translation is active"
- TG->>ASR_A: Initialize ASR session (A leg)
- TG->>ASR_B: Initialize ASR session (B leg)
- TG->>MT: Initialize MT session
- TG->>TTS: Initialize TTS session
- TG-->>User: Translation active (notification)
- 
- Note over User,Mixer: Conversation Loop
- User->>Device: Speaks (Language A)
- Device->>IMS: Audio stream (A leg)
- IMS->>ASR_A: Audio for speech recognition
- ASR_A-->>MT: Text (Language A)
- MT-->>TTS: Text (Language B)
- TTS-->>Mixer: Audio (Language B)
- Mixer-->>IMS: Mixed audio (A leg outbound)
- IMS-->>Device: Translated audio to B party
- Device-->>B_Party: Hears translation
- 
- Note over B_Party,Mixer: B Party Speaks
- B_Party->>Device: Speaks (Language B)
- Device->>IMS: Audio stream (B leg)
- IMS->>ASR_B: Audio for speech recognition
- ASR_B-->>MT: Text (Language B)
- MT-->>TTS: Text (Language A)
- TTS-->>Mixer: Audio (Language A)
- Mixer-->>IMS: Mixed audio (B leg outbound)
- IMS-->>Device: Translated audio to User
- Device-->>User: Hears translation
- 
- alt Emergency Call (911/988)
- User->>Device: Dials 911 or 988
- Device->>TG: Emergency detected
- TG->>PT: Switch to pass-through
- TG->>User: Translation disabled (emergency)
+ participant A as A handset
+ participant R as Carrier IMS routing
+ participant S as Carrier SBC anchor
+ participant B as B handset
+ participant T as IMS TAS and policy
+ participant I as Carrier IVR
+ participant G as LTS gateway and workers
+ A->>R: Establish voice call
+ alt Designated exclusion or unknown classification
+   R-->>B: Route ordinary original-voice call
+ else Eligible lab call
+   R->>S: Establish original A ↔ B voice at setup
+   R->>T: Bind connected dialog and both media legs
+   A->>S: Enter reserved RTP DTMF sequence on A ingress
+   S->>T: Detected token with call and leg binding
+   T->>T: Check entitlement, opt-in and policy
+   opt Eligible policy requires notice or explicit consent
+     T->>I: Request prompt for bound B leg and challenge
+     I->>B: Deliver pre-processing notice and request response if required
+     I-->>T: Bound prompt outcome
+     opt Explicit consent required
+       B->>S: Enter consent response on B leg
+       S-->>T: Report bound response or timeout
+     end
+   end
+   alt Required notice or consent completed
+     T->>G: Prepare both directions without call speech
+     alt Qualified workers ready for the current epoch
+       G-->>T: Confirm ready
+       T->>S: Authorize scoped media and bounded selector lease
+       S-->>T: Acknowledge current grant
+       Note over S,G: Directional speech follows Section 4.3
+     else Preparation fails or times out
+       T-->>S: Keep original voice and closed speech taps
+     end
+   else Policy denies or consent gate fails
+     T-->>S: Keep original voice and closed speech taps
+   end
  end
- 
- User->>Device: Enters *87* again to deactivate
- Device->>Control: Deactivation signal (*87*)
- Control->>TG: End translation session
- TG->>ASR_A: Close session
- TG->>ASR_B: Close session
- TG->>MT: Close session
- TG->>TTS: Close session
- TG-->>User: Translation deactivated
 ```
+
+For an active call, a complete reserved token on A ingress requests deactivation. Restore original voice and close the inference gate at the anchor before releasing translation state. A repeated token while activation is pending cancels that attempt. All prompts and control events use the carrier path. Translation becomes active only after the TAS observes the anchor's acknowledgement for the current epoch.
 
 ### 4.3 Media Processing Architecture
 
+<!-- architecture-diagram: {"role":"component_dependency","covers":["responsibility_homes","dependency_direction"]} -->
 ```mermaid
-graph TB
- subgraph Inbound["Inbound Audio"]
- A_Leg[A-Leg Audio<br/>Subscriber - Language A]
- B_Leg[B-Leg Audio<br/>Other Party - Language B]
+flowchart LR
+ subgraph Voice["Carrier SBC media anchor"]
+   AI["A ingress"]
+   BI["B ingress"]
+   BSelect["B egress selector"]
+   ASelect["A egress selector"]
+   Gate["Consent and epoch ingress gate"]
+   AI -->|Original A, default| BSelect
+   BI -->|Original B, default| ASelect
+   AI -->|A source| Gate
+   BI -->|B source| Gate
  end
- 
- subgraph Processing_A["A-Leg Processing Path"]
- EC_A[Echo Cancellation A]
- NS_A[Noise Suppression A]
- VAD_A[Voice Activity Detection A]
- SD_A[Speaker Diarization A]
- ASR_A[ASR A<br/>Speech to Text A]
- MT_AtoB[MT A→B<br/>Translate A to B]
- TTS_AtoB[TTS A→B<br/>Text to Speech B]
+ subgraph LTS["LTS gateway and authorized worker"]
+   AB["A-to-B: ASR A, MT A→B, TTS B"]
+   BA["B-to-A: ASR B, MT B→A, TTS A"]
  end
- 
- subgraph Processing_B["B-Leg Processing Path"]
- EC_B[Echo Cancellation B]
- NS_B[Noise Suppression B]
- VAD_B[Voice Activity Detection B]
- SD_B[Speaker Diarization B]
- ASR_B[ASR B<br/>Speech to Text B]
- MT_BtoA[MT B→A<br/>Translate B to A]
- TTS_BtoA[TTS B→A<br/>Text to Speech A]
- end
- 
- subgraph Mixing["Audio Mixing"]
- MX_A[A-Leg Mixer<br/>Original A → Translation B]
- MX_B[B-Leg Mixer<br/>Original B → Translation A]
- CB[Codec Bridge<br/>EVS/AMR-WB/Opus]
- PT[Pass-Through Switch<br/>Graceful Degradation]
- end
- 
- subgraph Outbound["Outbound Audio"]
- A_Out[A-Leg Outbound<br/>Translation of B to A]
- B_Out[B-Leg Outbound<br/>Translation of A to B]
- end
- 
- A_Leg --> EC_A
- EC_A --> NS_A
- NS_A --> VAD_A
- VAD_A --> SD_A
- SD_A --> ASR_A
- ASR_A --> MT_AtoB
- MT_AtoB --> TTS_AtoB
- TTS_AtoB --> MX_A
- MX_A --> CB
- 
- B_Leg --> EC_B
- EC_B --> NS_B
- NS_B --> VAD_B
- VAD_B --> SD_B
- SD_B --> ASR_B
- ASR_B --> MT_BtoA
- MT_BtoA --> TTS_BtoA
- TTS_BtoA --> MX_B
- MX_B --> CB
- 
- CB --> A_Out
- CB --> B_Out
- 
- CB --> PT
- PT -.-> B_Out
- PT -.-> A_Out
+ A["A handset"] --> AI
+ B["B handset"] --> BI
+ Gate -->|A source, A-to-B grant| AB
+ Gate -->|B source, B-to-A grant| BA
+ AB -->|Matching epoch and B destination| BSelect
+ BA -->|Matching epoch and A destination| ASelect
+ BSelect --> B
+ ASelect --> A
 ```
 
-**Mixer Behavior:**
-- **Translated audio replaces original audio** in the outbound stream (not mixed)
-- **Non-subscriber experience**: Other party hears the AI-translated version of subscriber's speech, not original voice + translation
-- Alternative: User preference option to hear both original + translated (e.g., for language learning)
-- Mixer operates independently per leg to maintain parallel processing
+Use independent source conditioning and streaming ASR, MT and TTS per direction. For MVP, each receiving leg hears its selected source: the peer's original speech or the translation of that peer. The carrier anchor consumes only source ingress for translation, never its synthetic egress or prompts. It validates call, direction, destination binding and epoch before playout. It carries base-call codec handling on the original bridge independently of any translation codec adaptation. Keep both translation selectors under one bounded call grant to return both legs to original voice together.
 
 ### 4.4 Data Privacy Flow (with CALEA)
 
+<!-- architecture-diagram: {"role":"component_dependency","covers":["responsibility_homes","dependency_direction"]} -->
 ```mermaid
-graph TB
- subgraph Call["Active Call"]
- A1[Audio In-Memory Only]
- T1[Text In-Memory Only]
- T2[Translation In-Memory Only]
- end
- 
- subgraph Processing["Real-Time Processing"]
- ASR[ASR Audio to Text]
- MT[MT Text to Translation]
- TTS[TTS Translation to Audio]
- end
- 
- subgraph Ephemeral["Ephemeral Buffering"]
- B1[Audio Buffer<br/>100ms window]
- B2[Text Buffer<br/>200ms window]
- B3[Translation Buffer<br/>100ms window]
- end
- 
- subgraph Output["Output"]
- A_Out[Translated Audio to Caller]
- end
- 
- subgraph No_Storage["No Storage Policy"]
- N1[No Disk Write]
- N2[No Database]
- N3[No Logging Content]
- N4[No Training Data]
- end
- 
- subgraph Audit["Audit Trail Only"]
- L1[Metadata Logs<br/>Timestamp Duration<br/>Language Pair Confidence]
- end
- 
- subgraph CALEA["Lawful Intercept Exception"]
- C1[Conditional Recording<br/>Valid Court Order Only]
- C2[IMS Tap Before Translation]
- C3[Original Audio Intercept]
- C4[Translation Metadata Capture]
- end
- D1{Valid CALEA Order}
- 
- A1 --> ASR
- T1 --> MT
- T2 --> TTS
- ASR --> B2
- MT --> B3
- TTS --> A_Out
- B1 -.-> N1
- B2 -.-> N2
- B3 -.-> N3
- A_Out -.-> N4
- ASR -.-> L1
- MT -.-> L1
- TTS -.-> L1
- A1 --> D1
- D1 -->|Yes| C1
- C1 --> C2
- C2 --> C3
- C3 --> C4
+flowchart LR
+ Voice["Carrier original voice plane"]
+ Grant{"Current consent and media grant"}
+ ASR["Ephemeral audio and ASR"]
+ MT["Ephemeral text and MT"]
+ TTS["Ephemeral synthesis"]
+ Out["Matching leg egress selector"]
+ Audit["Metadata-only audit"]
+ LI["Separate lawful-intercept path<br/>Subject to legal and security approval"]
+ Voice --> Grant
+ Grant -->|Open| ASR
+ ASR --> MT --> TTS --> Out
+ Grant -->|Outcome and policy version| Audit
+ Voice -.->|Authorized carrier intercept| LI
 ```
+
+Before the gate opens, carrier functions may play policy prompts and process keypad responses. No translation speech tap, audio buffer, transcript or inference session receives call speech. After authorization, keep speech and text buffers in memory only under the default processing policy. Close the gate, invalidate the current epoch and discard remaining queued content on termination or fallback. Restrict exceptions to independently authorized legal and explicit QA workflows. The working lawful-intercept assumption uses the carrier original voice plane and requires legal and carrier architecture validation.
 
 ### 4.5 Graceful Degradation Architecture
 
+<!-- architecture-diagram: {"role":"state_recovery","covers":["state_recovery"]} -->
 ```mermaid
-graph TB
- subgraph TG["Translation Gateway"]
- Health[Health Monitor]
- Router[Media Router]
- end
- 
- subgraph MEC_Primary["MEC - Primary Path"]
- MEC_Translation[Translation Engine]
- end
- 
- subgraph Cloud_Fallback["Cloud - Fallback Path"]
- Cloud_Translation[Translation Engine Cloud]
- end
- 
- subgraph Pass_Through["Pass-Through Mode"]
- Direct[Direct Audio Path]
- end
- 
- Health --> Router
- Router --> D1{MEC Healthy}
- D1 -->|Yes| MEC_Translation
- MEC_Translation --> Router
- D1 -->|No| D2{Cloud Available}
- D2 -->|Yes| Cloud_Translation
- Cloud_Translation --> Router
- D2 -->|No| Direct
- Direct -.-> Router
+stateDiagram-v2
+ state "Classify call" as ClassifyCall
+ state "Ordinary voice" as OrdinaryVoice
+ state "Original voice" as OriginalVoice
+ state "Policy gate" as PolicyGate
+ state "Prepare workers" as PrepareWorkers
+ state "Translated voice" as TranslatedVoice
+ [*] --> ClassifyCall
+ ClassifyCall --> OrdinaryVoice: designated exclusion or unknown
+ ClassifyCall --> OriginalVoice: eligible lab call
+ OriginalVoice --> PolicyGate: valid A activation token
+ PolicyGate --> OriginalVoice: denied, cancelled, refused or timed out
+ PolicyGate --> PrepareWorkers: valid policy outcome
+ PrepareWorkers --> OriginalVoice: readiness failure or timeout
+ PrepareWorkers --> TranslatedVoice: anchor applies bounded grant
+ TranslatedVoice --> OriginalVoice: fault, expiry, deactivation or binding change
+ OrdinaryVoice --> [*]: call ends
+ OriginalVoice --> [*]: call ends
+ PolicyGate --> [*]: call ends
+ PrepareWorkers --> [*]: call ends
+ TranslatedVoice --> [*]: call ends
 ```
 
-**Degradation Scenarios:**
+The anchor keeps both original routes and their base-call resources available throughout the call. The translation grant has a local expiry, renewed only while the control path and both translation directions are healthy. The anchor uses local media-health checks and a bounded response deadline for admitted speech work. It can revoke without a gateway or TAS response. On failure, close both speech taps, fence the failed epoch and select original A → B and B → A before translation teardown. Late packets and stale control messages cannot reinstate the failed epoch. Retain ordinary carrier call signaling and release behavior. Use a short carrier prompt when available without delaying fallback.
 
-| Failure Mode | Behavior | User Notification |
-|--------------|----------|------------------|
-| **MEC site down** | Route to cloud backup | "Using cloud translation (higher latency)" |
-| **GPU overload** | Scale instances or reroute | "Translation capacity limited" |
-| **ASR model error** | Switch to alternate model | None (seamless) |
-| **Total failure** | Pass-through mode (original audio) | "Translation temporarily unavailable" |
+| Condition | MVP behavior |
+|-----------|--------------|
+| **MEC unavailable before activation** | Keep original voice during preparation. Use a qualified regional path only when current policy and path eligibility allow it. Apply the target and any notice for the actual path. |
+| **Worker or gateway failure, one direction stalled, or control path lost during translation** | The anchor restores both directions to original voice on local detection or lease expiry. Sustained silence alone is normal. An admitted speech segment with no output by its configured deadline triggers fallback. |
+| **Capacity or model recovery** | Keep original voice after fallback. A fresh A-leg request starts a new policy gate and epoch and may select a healthy qualified path. |
+| **Anchor or underlying voice network failure** | Use the carrier's base voice resilience procedures. Test those independently of LTS failure isolation. |
 
+Lab acceptance uses a proposed one-second maximum grant lifetime from the last valid refresh and a 250 ms maximum to restore original playout after locally detected failure or grant expiry, measured with continuous test speech in both directions. Use a proposed two-second admitted-work deadline for the qualified short-phrase corpus. Treat these as provisional controls and verify behavior at the selected anchor.
 
 ### 4.6 5G-Advanced Technical Core
 
@@ -674,44 +528,30 @@ This subsection folds in the v3.1-Enhanced technical add-on. It extends the base
 
 #### 4.6.1 Rel-18 Functional Mapping
 
+<!-- architecture-diagram: {"role":"component_dependency","covers":["responsibility_homes","dependency_direction"]} -->
 ```mermaid
-graph TB
-    subgraph UE_Layer["User Equipment (Rel-18)"]
-        UE[UE with PDU Set Support]
-    end
-
-    subgraph RAN["NG-RAN (5G-Advanced)"]
-        gNB[gNB with Rel-18 Mobility Support]
-    end
-
-    subgraph Core["5G Core (SBA)"]
-        AMF[AMF - Mobility]
-        SMF[SMF - Session Mgmt]
-        UPF[UPF - User Plane + ULCL]
-        NWDAF[NWDAF - Analytics Engine]
-        ADRF[ADRF - Analytics Storage]
-        DCCF[DCCF - Data Collection Coordination]
-    end
-
-    subgraph App_Layer["MEC Translation Cluster"]
-        TG[Translation Gateway]
-        AI_ASR[Streaming ASR]
-        AI_MT[Machine Translation]
-        AI_TTS[Text-to-Speech]
-    end
-
-    UE --- gNB
-    gNB --- UPF
-    UPF --- TG
-    SMF --- NWDAF
-    NWDAF --- ADRF
-    NWDAF --- DCCF
-    TG --- AI_ASR
+flowchart TB
+ UE["Handset"] <-->|Radio and access| RAN["RAN"]
+ RAN <-->|Mobility coordination| AMF["AMF"]
+ AMF <-->|Session coordination| SMF["SMF"]
+ SMF -->|User-plane rules| UPF["UPF"]
+ RAN <-->|User plane| UPF
+ UPF <-->|Carrier voice| Anchor["IMS media anchor"]
+ subgraph Analytics["Network analytics"]
+   DCCF["Data collection (DCCF)"] --> NWDAF["NWDAF"]
+   ADRF["Analytics repository (ADRF)"] <--> NWDAF
+ end
+ subgraph LTS["Translation service"]
+   Placement["Placement controller"] -->|Worker selection| GW["LTS gateway"]
+   GW <-->|Directional streams| Worker["MEC / cloud worker"]
+ end
+ NWDAF -.->|Optional advisory| Placement
+ Anchor <-->|Authorized media| GW
 ```
 
 #### 4.6.2 PDU Set Integration
 
-PDU Sets are the Rel-18 grouped-media concept the blueprint uses as its reference point for keeping speech frames and translation metadata coherent under mobility and congestion. The packet-marking and drop behavior below are implementation assumptions, not normative 3GPP claims.
+PDU Sets are the Rel-18 grouped-media concept used as a reference for media QoS. Packet marking, priority and drop behavior are implementation assumptions. The lab activation and original voice controls work independently of PDU Set support.
 
 | Feature | Rel-18 Implementation | Benefit |
 |---------|------------------------|---------|
@@ -721,42 +561,43 @@ PDU Sets are the Rel-18 grouped-media concept the blueprint uses as its referenc
 
 #### 4.6.3 Intelligent Orchestration
 
-NWDAF predicts mobility, load, and service degradation. The SMF then triggers pre-warming or migration before handover completes.
+The serving RAN and operator mobility procedures govern radio handover. In 5GS, AMF coordinates applicable core mobility signaling and SMF manages PDU-session and UPF path updates within its authority. Use the equivalent carrier procedures on supported 4G and inter-RAT paths. LTS consumes an allowed advisory or a committed connectivity observation through operator-approved exposure. The application controller selects and optionally prepares workers using reachability, service health, capacity, data location, consent scope and any available network analytics. NWDAF may inform this decision. The radio handover proceeds independently of that decision.
 
-| Capability | Behavior |
-|------------|----------|
-| Predictive handover | NWDAF predicts target cell and load state |
-| Pre-warm action | Translation context is moved to MEC or cloud before the user arrives |
-| Load steering | Service is shifted away from overloaded edge sites |
-| Resilience | Migration occurs before session quality degrades visibly |
+**MVP:** Keep the call's worker while the carrier voice anchor, bound participants, policy and worker reachability remain valid. If the worker becomes unavailable, the anchor immediately follows the failure controls in Section 4.5. A new activation request may select a qualified MEC or regional worker through the consent gate. If the underlying call or its participant/media binding is lost, the carrier handles call continuity and LTS invalidates the grant. The MVP assumes the selected carrier anchor can survive the supported mobility cases and receive any binding changes. Validate that with the selected topology and devices.
 
+**Later option:** The LTS controller can warm an eligible destination without speech and propose a move. Qualify readiness and the data and policy boundary again. If the carrier path and existing worker are healthy, keep that worker until the media anchor can install a new epoch and validate both directional associations at a bounded speech boundary. During cutover, original voice remains selectable. Default to fresh worker context and drop stale output. Any content-bearing state transfer needs separately approved scope and verification. If preparation fails, keep the current authorized path when viable. If neither path is viable, close the grant and restore original voice. This proposal assumes approved event exposure, reachable workers and compatible anchoring. Seamless active-session relocation remains a separate qualification.
+
+<!-- architecture-diagram: {"role":"sequence","covers":["runtime_coordination"]} -->
 ```mermaid
 sequenceDiagram
-    participant UE
-    participant gNB_Source
-    participant gNB_Target
-    participant NWDAF
-    participant SMF
-    participant MEC_Target
-
-    UE ->> gNB_Source: Signal strength dropping
-    NWDAF ->> SMF: Nnwdaf_Analytics (predict target cell)
-    SMF ->> MEC_Target: Pre-warm translation context
-    SMF ->> gNB_Source: Trigger mobility procedure
-    UE ->> gNB_Target: Fast sync
-    Note right of MEC_Target: Translation active instantly
+ participant U as Moving handset
+ participant R as Serving / target RAN
+ participant C as Carrier mobility core
+ participant N as Approved analytics exposure
+ participant P as LTS placement controller
+ participant S as Carrier SBC anchor
+ participant W as Candidate worker
+ U->>R: Radio measurements
+ R->>C: Coordinate handover as applicable
+ C-->>R: Update applicable connectivity and session path
+ R-->>U: Complete radio handover
+ N-->>P: Optional reachability or analytics advisory
+ alt Current route and call binding are healthy
+   P-->>S: Keep current authorization and worker
+   opt Future separately qualified relocation
+     P->>W: Prepare eligible destination without call speech
+     W-->>P: Return readiness for proposed binding
+     P->>S: Propose switch at a safe boundary
+     S-->>P: Confirm new epoch or keep the healthy worker
+   end
+ else Translation route unavailable or binding invalid
+   S-->>P: Report original-voice fallback and invalidated epoch
+ end
 ```
 
 #### 4.6.4 Media Processing Architecture
 
-The media path keeps the two call legs independent so each direction can be translated in parallel.
-
-| Path | Processing |
-|------|------------|
-| A-leg | Echo cancellation, noise suppression, ASR, MT, TTS, outbound translation |
-| B-leg | Echo cancellation, noise suppression, ASR, MT, TTS, outbound translation |
-| Mixer | Replaces original outbound audio with translated audio, or optionally exposes both streams for learning mode |
-| Failover | Pass-through switch restores original voice when translation is unavailable |
+Use the directional bindings in Section 4.3. A ingress feeds A-to-B processing and returns only to B egress. B ingress feeds B-to-A processing and returns only to A egress. The carrier anchor selects original or translated media at each receiving leg. Maintain a direct original bridge and one call-level translation grant so both directions recover together when a translation dependency fails.
 
 #### 4.6.5 Security and Roaming
 
@@ -777,7 +618,7 @@ This section maps blueprint capabilities to TM Forum artifacts using local mappi
 
 | Blueprint Capability | eTOM Process Mapping | ODA Component Mapping | TMF Open API Mapping |
 |----------------------|----------------------|-----------------------|----------------------|
-| In-call activation/deactivation and provisioning orchestration | `1.4.5` Service Activation Management; `1.4.5.4` Implement, Configure & Activate Service | `TMFC007` ServiceOrderManagement | `TMF641` Service Ordering (`/serviceOrder`) |
+| Provision service entitlement and support assurance | `1.4.5` Service Activation Management; `1.4.5.4` Implement, Configure & Activate Service | `TMFC007` ServiceOrderManagement | `TMF641` Service Ordering (`/serviceOrder`). The IMS TAS owns in-call control in Section 4.2. |
 | Subscriber order capture, eligibility, consent gating | `1.3.3` Customer Order Processing Management | `TMFC002` ProductOrderCaptureAndValidation | `TMF622` Product Ordering (`/productOrder`), `TMF648` Quote |
 | Service inventory updates (status, topology links) | `1.4.4.1` Manage Service Inventory | `TMFC008` ServiceInventory | `TMF638` Service Inventory Management |
 | Usage event mediation and charging input | `1.2.16` Product Usage Management; `1.2.17` Product Rating & Rate Assignment | `TMFC040` ProductUsageManagement | `TMF635` Product Usage Management, `TMF677` Usage Consumption (when consumption reporting is required) |
@@ -909,7 +750,7 @@ graph TB
 | **Language Preferences** | Default source/target languages, auto-detect setting | REST API |
 | **Privacy Settings** | Opt-in/out flags, consent history | REST API |
 | **Consent Management** | GDPR-compliant consent capture and versioning | REST API |
-| **Non-Subscriber Acknowledgment** | Track IVR acknowledgments for two-party consent | REST API |
+| **Other-party policy outcome** | TAS records scoped disclosure, consent or denial metadata. CRM retains subscriber opt-in independently. | Metadata interface to assurance, subject to carrier policy |
 | **Usage History** | Aggregated usage metrics (minutes, languages, quality) | Event streaming |
 | **Self-Service Portal** | Enable/disable service, view usage, manage preferences | Web UI integration |
 
@@ -1034,7 +875,7 @@ sequenceDiagram
 |-------------|-------------|-------------------|
 | **Order Creation** | Create subscription orders via portal/CSR | REST API |
 | **Eligibility Validation** | Check subscriber eligibility, plan compatibility | REST API to CRM |
-| **Consent Capture** | Mandatory consent before service activation | REST API to CRM |
+| **Consent Capture** | Capture subscriber opt-in for provisioning. Resolve other-party policy per call at the TAS. | REST API to CRM for subscriber opt-in |
 | **Inventory Check** | Ensure sufficient capacity for new subscribers | REST API to inventory |
 | **Provisioning Workflow** | Orchestrate service activation across systems | Order orchestration engine |
 | **Order Status Tracking** | Real-time order status updates | REST API |
@@ -1154,7 +995,7 @@ graph TB
 | Fault Type | Detection Method | Alert Threshold | Auto-Remediation |
 |------------|------------------|-----------------|------------------|
 | **Service Down** | Health check failure | Immediate | Restart service |
-| **High Latency** | Latency >500ms for 5min | Major | Scale instances |
+| **High Latency** | Qualified endpoint cohort misses its Section 3.2 p95 target under the Section 5.4.3 sample rule | Major | Inspect access and inference stage telemetry |
 | **Low Accuracy** | Confidence <80% for 10min | Minor | Switch model |
 | **GPU Failure** | Hardware health check | Critical | Failover to standby |
 | **Network Congestion** | Packet loss >5% | Major | Route to alternate MEC |
@@ -1187,7 +1028,7 @@ graph LR
  end
  
  subgraph Metrics["Key Metrics"]
- M1[Latency]
+ M1[Endpoint probe and stage latency]
  M2[Throughput]
  M3[Accuracy]
  M4[Resource Utilization]
@@ -1210,17 +1051,19 @@ graph LR
 
 **Performance Metrics:**
 
-| Metric | Target | Collection Frequency | Retention |
-|--------|--------|----------------------|-----------|
-| **End-to-end latency** | <500ms p95 | Every 1 second | 90 days |
-| **ASR latency** | <200ms p95 | Every 1 second | 90 days |
-| **MT latency** | <200ms p95 | Every 1 second | 90 days |
-| **TTS latency** | <100ms p95 | Every 1 second | 90 days |
-| **Realtime quality proxy** | ASR confidence >0.85 median, repeat-turn rate <15% | Every call (metadata only) | 90 days |
-| **Translation quality benchmark** | >=0.82 COMET + >=4.2/5 human adequacy on opt-in sampled corpus | Weekly batch | 365 days (opt-in corpus only) |
+| Measure | Target or use | Collection and aggregation | Retention |
+|---------|---------------|----------------------------|-----------|
+| **Translated speech onset** | p95 ≤750 ms on 5G + MEC and ≤1,250 ms on 4G + regional cloud | Instrumented handset probes every 15 minutes per path and direction using Section 3.2. Report a rolling 24 h p95 with ≥60 probes per path/direction. Show target misses, no-result counts, sample counts and insufficient samples. | 90 days, timing and outcome metadata |
+| **Access and stage timings** | Diagnose latency against the illustrative Section 3.2 allocations | Correlate anchor and worker timestamps per direction and unit. Publish stage distributions separately with path, codec, pair and load tags. | 90 days, metadata only |
+| **Activation** | Two separate p95 ≤3 s spans in Section 3.2 | Measure accepted-code-to-prompt and successful-policy-gate-to-media-selection. Count refused, timed out, denied and preparation failures separately. | 90 days, metadata only |
+| **Voice fallback** | Confirm original-voice restoration and surface route failures | Count grant drop and path changes by reason. Measure restore interval using the anchor transition plus handset evidence in the lab. Keep fallback and mobility cohorts separate from steady-state translated speech onset. | 90 days, metadata only |
+| **Realtime quality proxy** | ASR confidence >0.85 median and repeat-turn rate <15% | Per-call metadata | 90 days |
+| **Translation quality benchmark** | ≥0.82 COMET and ≥4.2/5 human adequacy on opt-in samples | Weekly batch | 365 days, opt-in corpus only |
 | **Concurrent calls** | Peak 100K | Every 10 seconds | 365 days |
 | **GPU utilization** | <80% average | Every 5 seconds | 90 days |
 | **Error rate** | <0.1% | Every call | 90 days |
+
+Alert on each qualified path/direction independently when the rolling endpoint p95 misses its target or probe coverage is insufficient. Page on failed original-voice fallback independently of translation performance. Use anchor and worker telemetry for triage. Time stamps taken inside the network exclude handset capture or playout and serve as diagnostics. Retain the source scripts and reference translations for synthetic probes under the test corpus policy. Production measurements use timing and status metadata only.
 
 #### 5.4.4 Service Assurance
 
@@ -1275,7 +1118,7 @@ graph TB
 |--------------------|-------------|-----------|
 | **Synthetic Call Testing** | Automated test calls in all language pairs | Every 15 minutes |
 | **Quality Monitoring** | MOS + proxy quality signals for all calls; COMET/human review on opt-in sampled corpus | Real-time + weekly |
-| **SLA Monitoring** | Track against SLA targets (latency, availability) | Real-time |
+| **SLA Monitoring** | Track proposed endpoint targets by path and direction, availability and original-voice fallback separately | Real-time telemetry and rolling endpoint windows |
 | **Customer Feedback** | In-call rating, post-call surveys | Per call (optional) |
 | **Model Quality Tracking** | Translation accuracy trend analysis | Daily |
 | **Compliance Auditing** | Privacy, regulatory compliance checks | Monthly |
@@ -1398,7 +1241,7 @@ The OSS layer is aligned to autonomous network operations.
 |------------|----------|
 | Self-healing | If ASR confidence falls below threshold, the platform retrains or reallocates resources without manual intervention |
 | Energy efficiency | Predictive load data allows translation GPU clusters to enter deep dormant states off-peak |
-| Closed-loop control | NWDAF telemetry feeds automated policy decisions |
+| Closed-loop control | Consume approved network advisories for worker capacity and placement. Carrier routing and mobility retain their decision authority. |
 
 #### 5.6.3 TMF ODA Integration
 
@@ -1414,9 +1257,9 @@ The OSS layer is aligned to autonomous network operations.
 
 | Assurance Function | Description | Frequency |
 |--------------------|-------------|-----------|
-| Synthetic call testing | Automated test calls in all supported language pairs | Every 15 minutes |
+| Synthetic call testing | Instrumented handset probes for qualified path/direction cohorts. Run broader language qualification separately. | Every 15 minutes for endpoint cohorts per Section 5.4.3 |
 | Quality monitoring | MOS and proxy quality signals on all calls; sampled quality review on opt-in corpora | Real time plus weekly |
-| SLA monitoring | Track latency, availability, and fallback rates | Real time |
+| SLA monitoring | Track per-path endpoint p95, availability and original-voice fallback with independent alerts | Rolling endpoint windows and real-time fault signals |
 | Customer feedback | Optional in-call rating and post-call surveys | Per call |
 | Model quality tracking | Translation accuracy and drift analysis | Daily |
 | Compliance auditing | Privacy and regulatory audits | Monthly |
@@ -1483,29 +1326,31 @@ gantt
 ### 6.2 Phase 1: MVP (Months 1-8)
 
 | Workstream | Scope Summary |
-|-----------|---------------|
-| Requirements | Use cases, regulatory review, CALEA architecture, vendor selection |
-| Infrastructure | MEC deployment (3-5 markets), GPU capacity, QoS/slicing config, regional cloud path |
-| Core Development | Streaming ASR/MT/TTS, parallel A/B leg pipelines, activation control path, IMS integration, IVR notification, emergency/crisis bypass, graceful degradation |
-| BSS/OSS Integration | CRM profile + consent, subscription billing rules, order workflow, inventory, fault/performance monitoring |
-| Testing | Unit/integration/load, privacy and compliance validation, intercept testing |
-| Beta Launch | 5K-10K users, 10 language pairs, 2-way calls only, feature phone support |
+|------------|---------------|
+| Requirements | Lab eligibility policy, consent policy, CALEA architecture, vendor and handset scope |
+| Infrastructure | MEC and qualified regional cloud paths, carrier anchor isolation, GPU capacity and path observability |
+| Core Development | Bound RTP keypad events, policy gate and IVR, directional ASR/MT/TTS, original-voice restoration and initial routing exclusions |
+| BSS/OSS Integration | Subscriber opt-in, subscription billing rules, order workflow, inventory and assurance |
+| Testing | Lab functional, fault, mobility, load, privacy and intercept tests on selected equipment |
+| Beta Launch | 5K–10K users, 10 language pairs and qualified two-party handset paths after carrier approval |
 
 **Phase 1 Deliverables:**
 
-| Deliverable | Description | Success Criteria |
+| Deliverable | Description | Success criteria |
 |-------------|-------------|------------------|
-| **MEC Infrastructure** | Deploy edge compute in 5 major markets | 3/5 markets operational |
-| **Translation Engine** | Integrate streaming AI APIs | 10 language pairs functional |
-| **Activation Control** | Implement `*87*` control path (MMI/USSD/IMS SS) | Works on all device types |
-| **Parallel Media Paths** | Dual ASR/MT/TTS pipelines for A/B legs | Bidirectional translation working |
-| **IVR Notification** | Non-subscriber announcement when translation active | Two-party consent addressed |
-| **Emergency Bypass** | Auto-disable on 911/988 calls | Safety requirement met |
-| **Graceful Degradation** | Pass-through when translation unavailable | Call continuity ensured |
-| **CALEA Architecture** | Lawful intercept at IMS (pre-translation) | Compliance verified |
-| **BSS Integration** | CRM, Billing, Order Management | End-to-end subscriber flow working |
-| **OSS Integration** | Fault, Performance, Inventory | Monitoring and alerting operational |
-| **Beta Launch** | Limited public beta | 5,000 active users, <1% churn |
+| **MEC Infrastructure** | Edge compute across candidate markets | 3 of 5 markets operational |
+| **Translation Engine** | Streaming ASR/MT/TTS | 10 language pairs functional |
+| **Activation Control** | Exact `*87*` token from the subscriber A ingress | Demonstrate VoLTE and VoNR on selected phones, including a feature phone. Check complete and partial tokens, timeout, retransmission, ordinary keypad delivery to an excluded IVR, and mismatched or replaced call/leg bindings. |
+| **Consent Gate** | B-leg pre-processing notice and policy decision | Demonstrate explicit acceptance, refusal, timeout, stale/wrong-leg digit, disclosure-only policy, missing policy and failed prompt. Inspect both LTS inputs for zero speech before authorization and on denied paths. |
+| **Parallel Media Paths** | Directional translation | Use distinct reference phrases. A hears only the selected rendition of B's content and B hears only the selected rendition of A's content. Check return media with wrong direction, epoch or destination is discarded. |
+| **Designated Bypass** | Routing classification at setup | Use carrier-approved test routes for 911/988 and other exclusions. Verify ordinary call setup and original voice end to end, with no LTS detection, prompt, gateway or speech tap. Exercise unknown classification too. |
+| **Failure Isolation** | Original voice survives loss of translation | Kill gateway, worker and one media direction, and interrupt grant refresh while both parties speak. Verify restoration within Section 4.5 limits, stale output rejection, original-voice continuity without a call release, and a fresh gate on reactivation. |
+| **Latency and Assurance** | Separate path and direction cohorts | With at least 100 probes per path and direction at agreed lab load, meet the two proposed endpoint p95 targets, verify configured monitoring and account for late, missing and wrong results. |
+| **Mobility** | Carrier handover with stable translation placement in MVP | In qualified mobility cases, show that handover completes with LTS unavailable. With LTS active, verify the healthy worker remains in use and lost reachability or changed participant binding restores original voice. |
+| **CALEA Architecture** | Proposed lawful intercept at IMS before translation | Legal and carrier teams validate applicability and handling |
+| **BSS Integration** | CRM, billing and order management | End-to-end subscriber flow working |
+| **OSS Integration** | Fault, performance and inventory | Monitoring and alerting operational |
+| **Beta Launch** | Limited public beta | 5,000 active users and <1% churn |
 
 ### 6.3 Phase 2: Scale (Months 9-18)
 
@@ -1602,7 +1447,7 @@ graph TB
 | Risk ID | Risk | Impact | Probability | Mitigation |
 |---------|------|--------|-------------|------------|
 | **R-001** | Privacy breach (call content leaked) | Critical | Medium | Zero-retention architecture, encryption, audits, strict access controls |
-| **R-002** | Latency exceeds 500ms threshold | High | High | Edge deployment, streaming models, model optimization |
+| **R-002** | A qualified path misses its translated-onset target | High | High | Measure by path and direction, tune streaming and queueing, and qualify fallback separately |
 | **R-003** | Translation accuracy <85% | High | Medium | Model tuning, quality monitoring, fallback |
 | **R-004** | Cost exceeds approved budget | Medium | Medium | Phased deployment, hybrid edge/cloud, capacity planning, vendor negotiations |
 | **R-005** | MEC deployment delays | High | Medium | Multiple vendors, phased rollout, cloud backup |
@@ -1610,7 +1455,7 @@ graph TB
 | **R-007** | Low adoption (<10K users in Year 1) | Medium | Medium | Beta incentives, marketing, free tier |
 | **R-008** | **Competitor launch (T-Mobile, Verizon) - MATERIALIZED** | Medium | **Materialized** | Differentiate with quality, pricing, carrier-native advantage |
 | **R-009** | AI vendor lock-in | Low | Medium | Multi-vendor strategy, custom models |
-| **R-010** | Non-subscriber consent violations | High | Medium | IVR notification, jurisdiction-specific consent handling, legal review |
+| **R-010** | Other-party processing before policy requirements are met | High | Medium | Gate both speech directions on the current policy outcome, test refusal and timeout, and obtain legal review |
 
 ### 8.3 Technical Risks
 
@@ -1671,8 +1516,8 @@ graph TB
 
 | Category | Success Factors |
 |----------|----------------|
-| Performance | p95 latency targets met, availability 99.99%, quality benchmark met, graceful degradation works |
-| Privacy and Trust | zero-retention default path, transparent consent, CALEA workflow, two-party consent handling, regular audits |
+| Performance | Per-path and per-direction handset onset p95 targets, qualified availability, translation quality and timely original-voice restoration |
+| Privacy and Trust | In-memory default path, versioned other-party policy, auditable consent outcome and separately approved lawful intercept |
 | Network and Infrastructure | broad 4G/5G coverage, MEC where available, regional cloud path, QoS controls |
 | BSS/OSS Integration | seamless billing, self-service management, proactive monitoring and incident response |
 | Business Model | competitive pricing, clear value proposition, tiered offerings, subscription stability |
@@ -1682,7 +1527,7 @@ graph TB
 
 | Metric | Target | Timeline |
 |--------|--------|----------|
-| **Latency (p95)** | <500ms (5G+MEC), <1000ms (4G+cloud) | Month 6 |
+| **Translated speech onset (p95)** | ≤750 ms on 5G + MEC and ≤1,250 ms on 4G + regional cloud, each direction using the Section 3.2 corpus | Month 6 lab objective |
 | **Availability** | 99.99% | Month 12 |
 | **Translation Quality** | >=0.82 COMET + >=4.2/5 human adequacy (opt-in benchmark) | Month 9 |
 | **Beta Users** | >5,000 | Month 8 |
@@ -1696,7 +1541,7 @@ graph TB
  
 ## 10. Conclusion
 
-T-Mobile's Live Translation service represents a significant competitive advantage in the telco market, leveraging **4G LTE/5G voice coverage**, **edge computing**, and **regional cloud processing** to deliver real-time AI-powered translation without requiring app installation. This blueprint provides a comprehensive path for another telco to replicate this service, including:
+The proposed service adds streaming voice translation to qualified carrier calls while keeping original speech available at the media anchor. The blueprint covers:
 
 1. **Deep-dive requirements analysis** covering functional, non-functional, technical, business, and regulatory aspects
 2. **High-level system architecture** with detailed component design and data flow
@@ -1710,11 +1555,11 @@ T-Mobile's Live Translation service represents a significant competitive advanta
 - **Network-native advantage**: Carrier-hosted AI provides differentiation and customer stickiness
 - **Privacy-first design**: Zero-retention model with CALEA-compliant intercept is critical for trust and compliance
 - **Edge computing is performance-critical, not universal**: MEC should be preferred where available, with regional cloud paths for broad 4G/5G coverage
-- **Streaming ASR is critical**: Batch APIs won't meet <500ms latency budget
-- **Parallel processing required**: Both call legs need separate translation pipelines
-- **Non-subscriber consent**: IVR notification and two-party consent handling addresses regulatory exposure
-- **Emergency bypass required**: 911 and 988 calls must route original voice for safety
-- **Graceful degradation**: Pass-through mode ensures call continuity
+- **Streaming inference**: Qualify handset-to-handset onset separately on 5G + MEC and 4G + regional cloud. Use stage timings to locate delays.
+- **Directional delivery**: A's speech is translated for B and B's speech is translated for A.
+- **Pre-processing policy**: Use the bound carrier keypad request and satisfy the other-party policy at the gate before sending speech to LTS.
+- **Designated bypass**: Classify 911/988 and other excluded calls at setup so original voice follows normal carrier routing.
+- **Voice continuity**: The carrier anchor restores both original directions after a worker, gateway or control failure. Radio handover and worker relocation follow separate authority.
 - **BSS/OSS integration is critical**: End-to-end service management requires tight integration
 - **Cost optimization is achievable**: Custom models reduce per-minute costs by 70%
 - **Edge footprint is significant**: MEC rollout requires disciplined capacity planning and phased deployment
@@ -1728,7 +1573,7 @@ T-Mobile's Live Translation service represents a significant competitive advanta
 4. Begin MEC site selection and deployment planning
 5. Initiate BSS/OSS integration requirements gathering
 6. Design CALEA intercept architecture with legal counsel
-7. Develop emergency/crisis bypass and graceful degradation mechanisms (911/988)
+7. Qualify carrier keypad and dialog handling, pre-processing policy, initial route exclusions, original-voice recovery, path latency and mobility using the MVP trials in Section 6.2.
 
 ---
 
@@ -1743,7 +1588,8 @@ T-Mobile's Live Translation service represents a significant competitive advanta
 | **TTS** | Text-to-Speech - Converting text to spoken audio |
 | **MEC** | Multi-access Edge Computing - Computing at network edge |
 | **BLEU** | Bilingual Evaluation Understudy - Metric for translation quality |
-| **USSD** | Unstructured Supplementary Service Data - Service code functionality |
+| **TAS** | Telephony Application Server, the proposed IMS home for LTS call control |
+| **DTMF** | Dual-tone multi-frequency keypad signaling, conveyed as RTP telephone events in the lab |
 | **IMS** | IP Multimedia Subsystem - Core network for multimedia services |
 | **QoS** | Quality of Service - Network performance guarantees |
 | **CALEA** | Communications Assistance for Law Enforcement Act - US wiretap law |
@@ -1794,8 +1640,8 @@ T-Mobile's Live Translation service represents a significant competitive advanta
 |------------|----------------|----------------------------|
 | 5GS SBA architecture, AMF / SMF / UPF, NWDAF / ADRF / DCCF concepts | Verified at architecture-note level | `specs/architecture/ts_23_501.md`; perform clause-level validation before implementation |
 | PDU Set use for grouped media handling | Verified as a Rel-18 concept; translation-specific packet marking is an implementation assumption | `specs/architecture/ts_23_501.md` and `specs/architecture/ts_23_502.md`; validate exact packet/QoS behavior against official spec package |
-| Edge placement and MEC / cloud steering | Verified as architectural direction; migration timing is an implementation assumption | `specs/architecture/ts_23_548.md`, `specs/ran/ts_38_300.md` |
-| IMS activation using `*87*` | Needs validation | `specs/architecture/ts_24_229.md`; validate operator-specific IMS supplementary-service behavior |
+| RAN mobility and translation placement | Separate authority proposed. The lab keeps reachable workers. Active relocation remains a later option. | Validate carrier anchor continuity, approved exposure, reachability and worker readiness. Apply the applicable network specifications for network procedure design. |
+| IMS activation and consent | Proposed carrier-lab RTP telephone-event binding with carrier SBC, TAS and leg-specific IVR | Qualify handset, SBC and IMS configuration. Carrier policy and legal owners approve eligibility, notice, consent and retention rules. |
 | Security / SEPP roaming behavior | Needs validation | `specs/security/ts_33_501.md`; validate exact roaming trust boundary and metadata handling |
 | Lawful intercept anchoring | Assumption | Requires legal, security, and lawful-intercept architecture review |
 | Charging hierarchy: TS 32.240 / 32.290 / 32.291 | Verified at source-title level; bridge interpretation needs clause-level validation | `specs/charging_and_management/ts_32_240.md`, `specs/charging_and_management/ts_32_290.md`, `specs/charging_and_management/ts_32_291.md` |
@@ -1817,3 +1663,4 @@ T-Mobile's Live Translation service represents a significant competitive advanta
 | 3.5 | 2026-02-12 | OpenArchitect | Removed detailed financial projections and replaced with technical cost considerations to reduce false precision and credibility risk |
 | 3.1-Enhanced | 2026-04-12 | OpenArchitect | 5G-Advanced technical add-on with PDU Sets, NWDAF, and TMF ODA alignment |
 | 4.0 Final | 2026-04-12 | OpenArchitect | Merged full V3 baseline and enhancement into one master blueprint; preserved V3 detail and added Sections 4.6, 5.6, and Appendix C |
+| 4.0 review amendment (proposed) | 2026-11-29 | OpenArchitect | Carrier-lab keypad binding, pre-processing consent, original-voice recovery, path latency and mobility authority |

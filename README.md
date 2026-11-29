@@ -1,46 +1,30 @@
 # Live Translation Service (LTS)
 
-A carrier-native, real-time voice translation architecture designed for 4G LTE and 5G networks. Unlike consumer-grade applications, this service provides bidirectional translation directly within the voice call path without requiring any app installation.
+A proposed carrier-native, real-time voice translation service for qualified 4G LTE and 5G voice paths. It adds bidirectional translation to an existing call without a handset app.
 
-##  Project Overview
+## Project Overview
 
-The **Live Translation Service** enables subscribers to communicate across language barriers using any mobile device—including feature phones. By leveraging **Multi-access Edge Computing (MEC)** and carrier-hosted AI, the system achieves sub-500ms latency targets essential for natural conversation.
+- **Lab activation** uses the reserved in-call `*87*` RTP keypad sequence on a qualified subscriber leg. Known IVRs and other excluded calls keep ordinary keypad and call behavior.
+- **Pre-processing policy** sends a notice or requires other-party consent before speech enters translation. Refusal, timeout and unresolved policy leave original voice in place.
+- **Voice continuity** keeps original audio at the carrier media anchor. Designated exclusions, including applicable 911/988 calls, take the ordinary route from setup. Both legs return to original voice if the translation path fails.
+- **Proposed translated-onset targets** are p95 ≤750 ms on 5G + MEC and ≤1,250 ms on 4G + regional cloud. Measure from speech onset at the sending handset to the first intelligible translated unit at the receiving handset using the lab corpus. The original service objectives are p95 <500 ms on the edge path and <1,000 ms on the regional path. The following engineering targets are for the initial lab trial. A change to the service objectives requires product-owner approval.
+- **Mobility** follows carrier procedures. The MVP keeps a healthy translation worker through handover while the call binding remains valid. Active worker relocation is a later option.
+- **Privacy** uses in-memory handling for the standard translation path, with separate lawful and explicit QA workflows.
+- **Rollout goals** include 50+ languages, 100,000+ concurrent calls and 99.99% availability. The lab qualifies a smaller set of handsets, paths and language pairs.
 
-### Key Differentiators
-* **Network-Native:** Works via in-call keypad codes (*87), eliminating the need for smartphone apps.
-* **Privacy-First:** Utilizes a zero-call-retention model where audio and text buffers are discarded immediately after processing.
-* **Carrier-Grade Scale:** Designed to handle 100,000+ concurrent calls with 99.99% availability.
-* **Universal Compatibility:** Supports 50+ languages with automatic detection.
+## Documentation
 
----
+[Implementation Blueprint v4.0](live-translation-service-implementation-blueprint-v4.0-final.md) covers the lab call path, 5G-Advanced options, TM Forum ODA integration and a 30-month phased roadmap with MVP acceptance criteria.
 
-## 📄 Documentation
+## Technical Stack
 
-For the full technical specification, architectural diagrams, and BSS/OSS integration strategy, please refer to the core blueprint:
-
-### [ View the Implementation Blueprint V4.0 Final](live-translation-service-implementation-blueprint-v4.0-final.md)
-
-**Blueprint Highlights:**
-* **5G-Advanced Technical Core:** PDU Sets, NWDAF-guided orchestration, and intelligent edge placement (Rel-18 aligned).
-* **TMF ODA Integration:** TM Forum-aligned Open Digital Architecture (ODA) and BSS/OSS traceability.
-* **System Architecture:** Detailed media processing paths and IMS integration.
-* **Implementation Roadmap:** A 30-month phased rollout strategy from MVP to Enterprise GA.
-* **Risk Assessment:** Comprehensive analysis of latency SLAs and regulatory compliance (CALEA/GDPR).
-
----
-
-##  Technical Stack
-
-* **Audio Processing:** 8kHz to 48kHz (AMR-WB / EVS codecs).
-* **AI/ML Infrastructure:** Streaming ASR (Deepgram/Azure), Neural Machine Translation (NLLB/GPT-4o), and Low-latency TTS.
-* **Infrastructure:** 5G User Plane Function (UPF) anchoring with Edge GPU acceleration.
-
----
+- Carrier IMS call control, SBC media anchoring and leg-specific IVR.
+- Streaming automatic speech recognition, machine translation and text-to-speech on MEC or regional cloud.
+- Carrier-managed original voice, including the selected AMR/AMR-WB/EVS codec handling at the base media anchor.
 
 ## Classification & Compliance
 
-* **Classification:** Confidential - Internal Use
-* **Regulatory Focus:** CALEA (Lawful Intercept), Two-Party Consent IVR, and Emergency Bypass (911/988).
+Confidential — Internal Use. Carrier and legal owners validate the applicable disclosure and consent rules, emergency/crisis classifications, and lawful-intercept design before rollout.
 
 ---
 © 2026 OpenArchitect / Live-Translation-Service Contributors
